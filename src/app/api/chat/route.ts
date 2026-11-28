@@ -342,16 +342,33 @@ export async function POST(req: Request) {
   const userId = claims?.claims?.sub;
   if (!userId) return NextResponse.json({ error: "Sign in first" }, { status: 401 });
 
-  const body = (await req.json().catch(() => null)) as { text?: string } | null;
+  const body = (await req.json().catch(() => null)) as { text?: string; thread_id?: string | null } | null;
   const userText = (body?.text ?? "").trim().slice(0, 2000);
   if (!userText) return NextResponse.json({ error: "Bad request" }, { status: 400 });
 
   // save the user's message first, then rebuild the conversation from the database
   // so the coach remembers earlier chats (and other devices)
   const stamp = (i: number) => new Date(Date.now() + i).toISOString();
-  const { error: insErr } = await sb.from("coach_messages").insert({ user_id: userId, role: "user", content: userText, created_at: stamp(0) });
+  // a chat thread: the one sent, or a new one titled from this first message. Without migration 0011, no threads (one long chat).
+  let threadId: string | null = null;
+  {
+    const sent = body?.thread_id;
+    if (sent) {
+      const { data: t } = await sb.from("coach_threads").select("id").eq("id", sent).eq("user_id", userId).maybeSingle();
+      threadId = t?.id ?? null;
+    }
+    if (!threadId) {
+      const title = userText.replace(/\s+/g, " ").slice(0, 60);
+      const { data: t, error: te } = await sb.from("coach_threads").insert({ user_id: userId, title }).select("id").single();
+      threadId = te ? null : t.id;
+    }
+  }
+  const tcol = threadId ? { thread_id: threadId } : {};
+  const { error: insErr } = await sb.from("coach_messages").insert({ user_id: userId, role: "user", content: userText, created_at: stamp(0), ...tcol });
   if (insErr) return NextResponse.json({ error: "Couldn't save that message" }, { status: 500 });
-  const { data: past } = await sb.from("coach_messages").select("role, content").eq("user_id", userId).in("role", ["user", "assistant"]).is("proposal", null).neq("content", "").order("created_at", { ascending: false }).limit(14);
+  let pastQ = sb.from("coach_messages").select("role, content").eq("user_id", userId).in("role", ["user", "assistant"]).is("proposal", null).neq("content", "").order("created_at", { ascending: false }).limit(14);
+  if (threadId) pastQ = pastQ.eq("thread_id", threadId);
+  const { data: past } = await pastQ;
   const history = (past ?? []).reverse() as { role: "user" | "assistant"; content: string }[];
   while (history.length && history[0].role !== "user") history.shift();
 
@@ -626,9 +643,10 @@ export async function POST(req: Request) {
       ...actions.map((a) => ({ role: "act", content: a })),
       { role: "assistant", content: reply },
       ...proposals.map((p) => ({ role: "assistant", content: "", proposal: p, proposal_status: "open" })),
-    ].map((r, i) => ({ user_id: userId, ...r, created_at: stamp(i + 1) }));
+    ].map((r, i) => ({ user_id: userId, ...r, created_at: stamp(i + 1), ...tcol }));
     const { data: rows } = await sb.from("coach_messages").insert(toInsert).select("id, role, content, proposal, proposal_status, created_at");
-    return NextResponse.json({ rows: rows ?? [] });
+    if (threadId) await sb.from("coach_threads").update({ updated_at: new Date().toISOString() }).eq("id", threadId);
+    return NextResponse.json({ rows: rows ?? [], thread_id: threadId });
   } catch (e) {
     if (e instanceof Anthropic.RateLimitError) return NextResponse.json({ error: "Too many messages at once. Give it a minute." }, { status: 429 });
     console.error("chat failed", e);

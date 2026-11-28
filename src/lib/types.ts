@@ -139,6 +139,8 @@ export type CoachRow = {
   created_at: string;
 };
 
+export type CoachThread = { id: string; title: string; created_at: string; updated_at: string };
+
 export type Profile = { id: string; display_name: string; role: "admin" | "member"; goals?: string; goals_updated_at?: string | null };
 
 /** One week of a program as it was planned (0008). */

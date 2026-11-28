@@ -4,7 +4,7 @@
 > an API route or a database migration updates this file in the same change. Add a line to the
 > [Changelog](#9-changelog) at the bottom. (The rule is also in `CLAUDE.md`, so cloud sessions follow it too.)
 
-As of 2026-11-28, migrations 0001-0010. (0008 `program_weeks` and 0009 draft weeks + week versions must be applied in Supabase for planning ahead; without them the app falls back to the old behavior and the program pages say so.)
+As of 2026-11-28, migrations 0001-0011. (0011 `coach_threads`: without it the coach is one long chat, as before.) (0008 `program_weeks` and 0009 draft weeks + week versions must be applied in Supabase for planning ahead; without them the app falls back to the old behavior and the program pages say so.)
 
 ---
 
@@ -157,7 +157,7 @@ Account: signed-in line, sign out, set a password. Login: password form, or "ema
 
 | Route | Purpose |
 |---|---|
-| `POST /api/chat` | the coach (Claude, tool use). Saves every message to `coach_messages`. |
+| `POST /api/chat` | the coach (Claude, tool use). Saves every message to `coach_messages` (per chat via `thread_id`; a new chat is created from the first message when none is sent). The coach only sees the current chat's messages, plus the app's data. |
 | `GET /api/garmin` | builds a `.fit` (one workout) or a `.zip` (the week) |
 | `GET /api/recap` | the short AI recap shown on Today (includes the plan-ahead / re-plan suggestion) |
 | `GET /auth/callback` | magic-link landing (`token_hash` or PKCE `code`) |
@@ -177,6 +177,7 @@ Coach tools (`/api/chat`): `log_session`, `pain_check`, `add_pain_area`, `propos
 | 0007 | `programs`, `plans.program_id / program_week` |
 | 0008 | `program_weeks` (every program week kept as planned; saved when a plan is written for a program week) |
 | 0010 | `activities` (imported watch activities, one row each; gym strength lives only here) |
+| 0011 | `coach_threads` + `coach_messages.thread_id` (separate chats; existing messages become one "Earlier chats" thread) |
 | 0009 | `program_weeks.status` (draft / live), `revision`, `note`; `program_week_versions` (written by trigger, like workout versions) |
 
 Garmin history import (private data in git-ignored `data/garmin-watch`, `data/garmin-export`): `python3 scripts/garmin_sessions.py <Activity folder> data/garmin-export/activities.json`, then `npm run garmin:import` (dry run) / `-- --apply`. Skiing, running, biking, hiking, swimming become log entries (notes start with "Garmin"; anything already logged that day is left alone); gym strength stays out of the log. Re-runnable.
@@ -236,3 +237,4 @@ Still open:
 - 2026-11-28 - History redesigned around variety: This week strip, Variety KPI, stacked sessions by activity type (weekly or monthly), By activity rows with last-done, typed calendar, shorter recent log; activity groups and colours in `lib/stats.ts`; `activities` loaded in `loadAll`.
 - 2026-11-28 - History: the continuous pain chart and Body-areas sparklines are replaced by Flare-ups (episodes, calm streak, tour validation, "Call it settled"); `lib/flares.ts`.
 - 2026-11-28: History activity colours grouped by family - ski types share blues, bike/run/hike share oranges.
+- 2026-11-28: Coach: no more pre-filled text (starter pills send straight away; a button's topic shows as a removable chip in front of what you type). New chat + Past chats list (migration 0011 `coach_threads`).
