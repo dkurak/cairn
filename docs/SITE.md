@@ -133,7 +133,6 @@ Account: signed-in line, sign out, set a password. Login: password form, or "ema
 | `WorkoutTile` | one way to show a workout: `row` (expands, Library) and `card` (links to the workout page); also `WorkoutActions` and `WorkoutRundowns` | Library, program week, DayView |
 | `RecentList` | day-grouped log with rest-day rows and the full entry editor (delete lives in the editor) | DayView, Plan, History |
 | `Rundown` | workout set/circuit tiles | WorkoutTile, WorkoutHistory, workout page |
-| `Collapsible` | "Show/Hide workout", closed by default on phones | WorkoutRundowns |
 | `QuickCheck` | one-tap daily check-in | DayView |
 | `PainCard` | per-area pain card (uses `PainLine`) | Body |
 | `FeelPill` / `VertPill` | Rough / OK / Good / Great and vert pills | DayView, RecentList, program pages |
@@ -240,3 +239,4 @@ Still open:
 - 2026-11-28: History activity colours grouped by family - ski types share blues, bike/run/hike share oranges.
 - 2026-11-28: Coach: no more pre-filled text (starter pills send straight away; a button's topic shows as a removable chip in front of what you type). New chat + Past chats list (migration 0011 `coach_threads`).
 - 2026-11-28: Program weeks are Monday-Sunday; a mid-week start gets a short week 1 (only its own plan days count), so a log from before the plan no longer ticks a later day.
+- 2026-11-28: Today: the workout rundown is always shown (removed `Collapsible` and Show/Hide workout); "Or log:" shortcuts stay on one row on phones.

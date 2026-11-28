@@ -89,7 +89,7 @@ export function LogShortcuts({ date, inline }: { date?: string; inline?: boolean
   if (inline) {
     return (
       <div className="row logelse" role="group" aria-label="Log something else">
-        <span className="note">Or log something else:</span>
+        <span className="note">Or log:</span>
         <button className="link" onClick={() => openLog({ whats: ["Tour"], date })}>a tour</button>
         <button className="link" onClick={() => openLog({ whats: [defaultWorkoutName(data)], date })}>a workout</button>
         <button className="link" onClick={() => openLog({ whats: ["Rest"], rest: true, date })}>rest day</button>

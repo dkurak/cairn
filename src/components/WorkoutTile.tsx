@@ -4,7 +4,6 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { useApp } from "./AppProvider";
-import Collapsible from "./Collapsible";
 import Rundown from "./Rundown";
 import { Tag } from "./ui";
 import { WatchChip, useGarminDownload } from "./Watch";
@@ -31,9 +30,9 @@ export function WorkoutActions({ w, history, onHistory }: { w: Workout; history?
   );
 }
 
-/** The full rundown(s) for a day's workouts, folded away on phones so the check-in stays within reach. */
+/** The full rundown(s) for a day's workouts. Always shown: today's workout is the point of the page. */
 export function WorkoutRundowns({ workouts }: { workouts: (Workout | undefined)[] }) {
-  return <Collapsible>{workouts.map((w, i) => <Rundown key={w?.id ?? i} workout={w} />)}</Collapsible>;
+  return <>{workouts.map((w, i) => <Rundown key={w?.id ?? i} workout={w} />)}</>;
 }
 
 type Props = {
