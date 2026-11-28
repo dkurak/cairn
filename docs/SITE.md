@@ -240,3 +240,4 @@ Still open:
 - 2026-11-28: Coach: no more pre-filled text (starter pills send straight away; a button's topic shows as a removable chip in front of what you type). New chat + Past chats list (migration 0011 `coach_threads`).
 - 2026-11-28: Program weeks are Monday-Sunday; a mid-week start gets a short week 1 (only its own plan days count), so a log from before the plan no longer ticks a later day.
 - 2026-11-28: Today: the workout rundown is always shown (removed `Collapsible` and Show/Hide workout); "Or log:" shortcuts stay on one row on phones.
+- 2026-11-28: Today: once you've logged, the Done card keeps showing the workout(s) you did (rundown), same as past days.
