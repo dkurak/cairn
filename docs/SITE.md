@@ -249,3 +249,4 @@ Still open:
 - 2026-11-28: Future days show drafted weeks in travel mode too (they were hidden while traveling).
 - 2026-11-28: Goal day: the day an active/paused event program aims at (`target_date`) gets a "★ Goal day" tile (title, goal, days to go, plan with the coach) on its day page and a gold-edged "★ Goal" tile in the strip.
 - 2026-11-28: Program page dashboard: "Where you stand" gauges (green/amber/red) and one tile per phase with its weeks as a Monday-Sunday grid (planned, done, missed, goal day); replaces the phase pills.
+- 2026-11-28: Opening a page scrolls to its top (`Shell`); moving between the weeks of one program keeps your place.

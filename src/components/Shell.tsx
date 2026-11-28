@@ -1,7 +1,7 @@
 "use client";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useApp } from "./AppProvider";
 import { setTravel } from "@/lib/actions";
 import { optTravel } from "@/lib/optimistic";
@@ -28,6 +28,13 @@ export default function Shell({ children }: { children: React.ReactNode }) {
   const { data, sb, run, openTravel, status, coachOpen, setCoachOpen } = useApp();
   const { state, profile } = data;
   const [menu, setMenu] = useState(false);
+  // a new page opens at its top (the browser kept the old scroll position). Moving between the weeks of one program keeps your place.
+  const lastPage = useRef<string | null>(null);
+  useEffect(() => {
+    const page = path.replace(/\/week\/\d+$/, "");
+    if (lastPage.current !== null && lastPage.current !== page && !window.location.hash) window.scrollTo(0, 0);
+    lastPage.current = page;
+  }, [path]);
   const active = (href: string) => (href === "/" ? path === "/" : path.startsWith(href));
   const initial = (profile.display_name || "?").trim().charAt(0).toUpperCase();
 
