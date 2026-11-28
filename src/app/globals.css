@@ -568,3 +568,7 @@ details.more { display: grid; gap: 8px; }
 .prefix { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: .85rem; padding: 4px 10px; border-radius: 8px; background: var(--bg); border: 1px dashed var(--line); }
 
 .page-head h1.weektitle { font-size: 1.15rem; color: var(--muted); font-weight: 600; }
+
+/* the week fits the screen (no sideways scroll); swiping it changes week */
+.strip { grid-auto-columns: minmax(0, 1fr); overflow: visible; touch-action: pan-y; }
+.strip a .w { font-size: .7rem; }
