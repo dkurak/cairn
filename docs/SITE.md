@@ -244,3 +244,4 @@ Still open:
 - 2026-11-28: Today/day pages: the day strip is a fixed Monday-Sunday week (it no longer re-centres on the selected day).
 - 2026-11-28: Day pages: the heading is the week ("This week" or "Nov 23 - Nov 29") with week arrows; the selected day is highlighted in the strip. "Back to today" shows on phones too.
 - 2026-11-28: Day strip fits the screen (no sideways scroll) and swiping it left/right changes week, same as the arrows.
+- 2026-11-28: Day strip and future days show the drafted weeks' plan for later program weeks (by weekday), not just the rest of the live plan.

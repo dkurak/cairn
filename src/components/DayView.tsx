@@ -1,7 +1,6 @@
 "use client";
 import { useRef, useState } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { useApp } from "./AppProvider";
 import QuickCheck from "./QuickCheck";
 import Recap from "./Recap";
@@ -15,7 +14,8 @@ import { LogShortcuts, PainChip as Chip, SectionCard } from "./ui";
 import { parseISO as parse, weekday as dow, shortDate as md } from "@/lib/format";
 import { deleteEntry, setPhase, skipUpNext, startNextWeek, updateEntry } from "@/lib/actions";
 import { firstTrackedDay } from "@/lib/stats";
-import { activeProgram, mondayOf } from "@/lib/programs";
+import { activeProgram, mondayOf, programPosition, weekRange } from "@/lib/programs";
+import { storedWeek } from "@/lib/programWeeks";
 import { activePlan, addDays, checksFor, defaultWorkoutName, greenLight, itemWorkoutIds, painClass, primaryArea, projectedItems, sortedLog, tours, upNext } from "@/lib/rules";
 import { optEntry, optEntryGone, optPhase } from "@/lib/optimistic";
 
@@ -27,9 +27,8 @@ export default function DayView({ date }: { date: string }) {
   const { state, workouts, log, areas, checks } = data;
   const [editingId, setEditingId] = useState<string | null>(null);
   const stripRef = useRef<HTMLElement>(null);
-  const router = useRouter();
-  const touch = useRef<{ x: number; y: number } | null>(null);
 
+  const dowName = (d: string) => parse(d).toLocaleDateString("en-US", { weekday: "short" }).toLowerCase();
   const isToday = date === today;
   const isPast = date < today;
   const isFuture = date > today;
@@ -53,7 +52,21 @@ export default function DayView({ date }: { date: string }) {
   const doneWorkouts = workoutsOf(todayEntries);
   const doneToday = todayEntries.length > 0;
   const upcoming = doneToday && next.type === "item" ? [next.item, ...projected] : projected;
-  const plannedAt = (d: string) => upcoming[offsetOf(d) - 1];
+  /** a day in a later program week that has a plan drafted: that week's day (by its weekday label, else its place in the week) */
+  const draftedAt = (d: string) => {
+    if (!prog || state.travel || d <= today) return undefined;
+    const pos = programPosition(prog, today);
+    for (let w = pos.week + 1; w <= pos.week + 12; w++) {
+      const r = weekRange(prog, w);
+      if (!r || d < r.start) return undefined;
+      if (d > r.end) continue;
+      const items = storedWeek(data, prog.id, w)?.items ?? [];
+      const dow = dowName(d);
+      return items.find((i) => i.day.trim().slice(0, 3).toLowerCase() === dow) ?? items[Math.round((+parse(d) - +parse(r.start)) / 86400000)];
+    }
+    return undefined;
+  };
+  const plannedAt = (d: string) => draftedAt(d) ?? upcoming[offsetOf(d) - 1];
   const plannedItem = isFuture ? plannedAt(date) : undefined;
   const dayEntries = entriesOn(date);
   const firstDay = firstTrackedDay(data);
@@ -124,15 +137,7 @@ export default function DayView({ date }: { date: string }) {
         <button className="askbtn" onClick={() => askCoach(isToday ? "What should I focus on today?" : `Can we talk about ${head}? `, isToday)}>Ask coach</button>
       </div>
 
-      <nav className="strip" ref={stripRef} aria-label="Days"
-        onTouchStart={(e) => { touch.current = { x: e.touches[0].clientX, y: e.touches[0].clientY }; }}
-        onTouchEnd={(e) => {
-          // swipe the strip = the week arrows
-          const t = touch.current; touch.current = null;
-          if (!t) return;
-          const dx = e.changedTouches[0].clientX - t.x, dy = e.changedTouches[0].clientY - t.y;
-          if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy) * 1.5) router.push(hrefFor(addDays(date, dx < 0 ? 7 : -7)));
-        }}>
+      <nav className="strip" ref={stripRef} aria-label="Days">
         {window7.map((d) => (
           <Link key={d} href={hrefFor(d)} className={`${d === date ? "sel" : ""} ${d === today ? "istoday" : ""} ${d < today ? "past" : ""} ${trained(d) ? "done" : ""} k-${kindOf(d)}`} aria-current={d === date ? "date" : undefined}>
             <span className="d">{d === today ? "Today" : dow(d)}</span>
