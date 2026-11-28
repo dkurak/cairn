@@ -572,3 +572,11 @@ details.more { display: grid; gap: 8px; }
 /* the week fits the screen (no sideways scroll) */
 .strip { grid-auto-columns: minmax(0, 1fr); overflow: visible; }
 .strip a .w { font-size: .7rem; }
+
+.goalday { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
+.goalday .label, .goalday .title, .goalday a { color: var(--accent-ink); }
+.goalday .title { font-size: 1.8rem; }
+.goalday button { color: var(--ink); }
+.strip a.goal:not(.sel) { border: 2px solid var(--g4); }
+.strip a.goal .w { color: var(--g4); font-weight: 700; }
+.strip a.goal.sel .w { color: var(--accent-ink); }
