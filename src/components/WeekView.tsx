@@ -10,7 +10,7 @@ import { WeekSourceTag, WeekStatusTag } from "./WeekStatus";
 import { adoptDraftWeek, upsertLiveWeek } from "@/lib/actions";
 import { dateRange, shortDate, weekday } from "@/lib/format";
 import { programPosition, weekActivity, weekRange } from "@/lib/programs";
-import { countable, matchWeek, planAheadPrompt, redraftPrompt, remainingWeeks, storedWeek, weekPlan, weekStatus } from "@/lib/programWeeks";
+import { countable, itemsInWeek, matchWeek, planAheadPrompt, redraftPrompt, remainingWeeks, storedWeek, weekPlan, weekStatus } from "@/lib/programWeeks";
 import type { Program } from "@/lib/types";
 
 /** One week of a program: status, what was logged, the plan as a short list (tap a day for its workouts), and the versions. */
@@ -22,7 +22,9 @@ export default function WeekView({ p, week }: { p: Program; week: number }) {
   const total = pos.totalWeeks;
   const timing = !isActive ? null : week < pos.week ? "past" : week === pos.week ? "now" : "future";
   const wp = weekPlan(data, p, week, today);
-  const items = wp.items;
+  const allItems = wp.items;
+  const items = itemsInWeek(allItems, range); // a short first week only shows its own days
+  const rolled = allItems.length - items.length;
   const ws = weekStatus({ program: p, week, items, log: data.log, workouts: data.workouts, today });
   const act = weekActivity(data.log, range, today);
   const { keys: loggedKeys } = matchWeek(items, act.entries, data.workouts);
@@ -31,7 +33,7 @@ export default function WeekView({ p, week }: { p: Program; week: number }) {
   const ahead = remainingWeeks(p, today).filter((w) => !total || w <= total);
   const undrafted = ahead.filter((w) => !storedWeek(data, p.id, w));
 
-  const keep = () => run(() => upsertLiveWeek(sb, { user_id: uid, program_id: p.id, week, plan_kind: data.state.travel ? "travel" : "home", items, status: "live", note: "" }),
+  const keep = () => run(() => upsertLiveWeek(sb, { user_id: uid, program_id: p.id, week, plan_kind: data.state.travel ? "travel" : "home", items: allItems, status: "live", note: "" }),
     "Couldn't keep this week. Saved program weeks need a database update (migration 0008) first.");
 
   const prev = week > 1 ? programHref(p.id, week - 1) : null;
@@ -56,7 +58,7 @@ export default function WeekView({ p, week }: { p: Program; week: number }) {
                 {planned > 0 && (
                   <>
                     <div className="meter" role="progressbar" aria-label="Planned sessions done" aria-valuemin={0} aria-valuemax={planned} aria-valuenow={loggedKeys.size}><span style={{ width: `${Math.min(100, (loggedKeys.size / planned) * 100)}%` }} /></div>
-                    <span className="note">{loggedKeys.size} of {planned} planned sessions logged{ws && timing === "now" && ws.expected ? ` (about ${ws.expected} expected by now)` : ""}</span>
+                    <span className="note">{loggedKeys.size} of {planned} planned sessions logged{act.sessions.length > loggedKeys.size ? ` (${act.sessions.length - loggedKeys.size} more not in the plan)` : ""}{ws && timing === "now" && ws.expected ? ` (about ${ws.expected} expected by now)` : ""}</span>
                   </>
                 )}
                 <dl className="facts">
@@ -112,6 +114,7 @@ export default function WeekView({ p, week }: { p: Program; week: number }) {
               {wp.source === "current" && !hasRow && <span className="note">This is your current plan. It isn&apos;t kept for the program yet - tap &quot;Keep this week&quot; to save it.</span>}
               {wp.source === "draft" && <span className="note">A draft, planned ahead. It becomes your plan when the week arrives, and the coach adjusts it to what you&apos;ve actually done.</span>}
               {wp.note && <span className="note"><strong>Why:</strong> {wp.note}</span>}
+              {rolled > 0 && <span className="note">A short week (it started mid-week). The other {rolled} day{rolled === 1 ? "" : "s"} of this plan carry into next week.</span>}
               <div className="dayrows">{items.map((it) => <PlanDayRow key={it.key} item={it} workouts={data.workouts} log={data.log} did={loggedKeys.has(it.key)} />)}</div>
             </>
           ) : (

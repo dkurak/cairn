@@ -30,6 +30,31 @@ const keywordOf = (title: string) => KEYWORDS.find((k) => title.toLowerCase().in
 /** A planned day we can tell was done or not: a workout, a tour, or a named activity. (Rest and vague days don't count.) */
 export const countable = (it: PlanItem) => it.kind !== "rest" && (it.kind === "tour" || it.workout_ids.length > 0 || !!keywordOf(it.title));
 
+const DOW = ["sun", "mon", "tue", "wed", "thu", "fri", "sat"];
+/**
+ * A short first week (program started mid-week) only holds the plan days that fall in it. Plan items are a sequence
+ * labelled by weekday, so walk forward from the first date that has the first item's weekday. Anything we can't read
+ * (no weekday label) leaves the plan as is. A full week always keeps every item.
+ */
+export function itemsInWeek(items: PlanItem[], range: { start: string; end: string } | null): PlanItem[] {
+  if (!range || daysBetween(range.start, range.end) >= 6) return items;
+  const dow = items.map((it) => DOW.indexOf(it.day.trim().slice(0, 3).toLowerCase()));
+  if (!dow.length || dow.some((d) => d < 0)) return items;
+  const out: PlanItem[] = [];
+  let date = range.start;
+  const wd = (iso: string) => new Date(iso + "T12:00:00").getDay();
+  for (let i = 0; i < items.length; i++) {
+    if (i === 0 || dow[i] !== dow[i - 1]) {
+      let guard = 0;
+      while (wd(date) !== dow[i] && guard++ < 7) date = addDays(date, 1);
+    }
+    if (date > range.end) break;
+    out.push(items[i]);
+    if (i + 1 < items.length && dow[i + 1] !== dow[i]) date = addDays(date, 1);
+  }
+  return out;
+}
+
 /** Match logged entries to planned days. Each logged session counts for at most one planned day. */
 export function matchWeek(items: PlanItem[], entries: LogEntry[], workouts: Pick<Workout, "id" | "name">[]) {
   const used = new Set<string>();
@@ -71,7 +96,7 @@ const isSession = (e: LogEntry) => e.kind === "workout" || e.kind === "tour";
 export function weekStatus(a: { program: Program; week: number; items: PlanItem[]; log: LogEntry[]; workouts: Pick<Workout, "id" | "name">[]; today: string }): WeekStatus | null {
   const range = weekRange(a.program, a.week);
   if (!range || !a.items.length) return null;
-  const items = a.items.filter(countable);
+  const items = itemsInWeek(a.items, range).filter(countable);
   const planned = items.length;
   if (a.today < range.start) return { state: "upcoming", ...LABEL.upcoming, planned, logged: 0, expected: 0, painFlag: false };
   const end = range.end < a.today ? range.end : a.today;
@@ -84,8 +109,9 @@ export function weekStatus(a: { program: Program; week: number; items: PlanItem[
     const ratio = planned ? logged / planned : 1;
     state = ratio >= 0.8 ? "done" : ratio >= 0.5 ? "partly" : "missed";
   } else {
-    const elapsed = Math.min(7, daysBetween(range.start, a.today) + 1);
-    expected = Math.round((planned * elapsed) / 7);
+    const len = daysBetween(range.start, range.end) + 1;
+    const elapsed = Math.min(len, daysBetween(range.start, a.today) + 1);
+    expected = Math.round((planned * elapsed) / len);
     state = planned === 0 ? "on_track" : logged > expected + 1 ? "ahead" : logged < expected - 1 ? "behind" : "on_track";
   }
   return { state, ...LABEL[state], planned, logged, expected, painFlag };

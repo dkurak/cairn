@@ -4,6 +4,9 @@ import { addDays, checksFor, primaryArea, todayISO } from "./rules";
 
 const days = (a: string, b: string) => Math.round((+new Date(b + "T12:00:00") - +new Date(a + "T12:00:00")) / 86400000);
 
+/** The Monday on or before a date: program weeks run Monday to Sunday, so a program started mid-week has a short first week. */
+export const mondayOf = (iso: string) => addDays(iso, -((new Date(iso + "T12:00:00").getDay() + 6) % 7));
+
 export type ProgramPosition = {
   week: number; // 1-based, from start_date
   totalWeeks: number | null;
@@ -17,7 +20,7 @@ export type ProgramPosition = {
 /** Length in weeks: events run from the start to the date; otherwise explicit, else the phases. */
 export function programWeeks(p: Program, from = p.start_date ?? todayISO()): number | null {
   if (p.kind === "milestone") return null; // done when it's done
-  if (p.target_date) return Math.max(1, Math.ceil((days(from, p.target_date) + 1) / 7));
+  if (p.target_date) return Math.max(1, Math.ceil((days(mondayOf(from), p.target_date) + 1) / 7));
   if (p.weeks) return p.weeks;
   const sum = p.phases.reduce((a, x) => a + (x.weeks || 0), 0);
   return sum || null;
@@ -60,16 +63,17 @@ export function phaseAtWeek(p: Program, week: number, phases = effectivePhases(p
   return { index, phase, startWeek, endWeek: phase ? startWeek + phase.weeks - 1 : startWeek };
 }
 
-/** First and last day of a program week (null until the program has a start date). */
+/** First and last day of a program week (null until the program has a start date). Weeks end on Sunday; week 1 is short when the program starts mid-week. */
 export function weekRange(p: Program, week: number): { start: string; end: string } | null {
   if (!p.start_date) return null;
-  const start = addDays(p.start_date, 7 * (week - 1));
-  return { start, end: addDays(start, 6) };
+  const anchor = mondayOf(p.start_date);
+  const start = week === 1 ? p.start_date : addDays(anchor, 7 * (week - 1));
+  return { start, end: addDays(anchor, 7 * week - 1) };
 }
 
 export function programPosition(p: Program, today = todayISO()): ProgramPosition {
   const start = p.start_date ?? today;
-  const week = Math.max(1, Math.floor(days(start, today) / 7) + 1);
+  const week = Math.max(1, Math.floor(days(mondayOf(start), today) / 7) + 1);
   const totalWeeks = programWeeks(p, start);
   const daysToTarget = p.target_date ? days(today, p.target_date) : null;
   // ongoing programs repeat their phases as a cycle; event/fixed programs run once
