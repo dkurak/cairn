@@ -85,7 +85,11 @@ export default function DayView({ date }: { date: string }) {
     const it = plannedAt(d);
     return it ? (it.kind === "rest" ? "rest" : it.kind === "tour" ? "tour" : "workout") : "none";
   };
+  /** the day a program is aiming at (an event's date): it gets its own tile and a star in the strip */
+  const goalOn = (d: string) => data.programs.find((x) => x.target_date === d && (x.status === "active" || x.status === "paused"));
+  const goalProg = goalOn(date);
   const caption = (d: string) => {
+    if (goalOn(d) && d > today) return "★ Goal";
     if (d === today && doneToday) { const e = todayEntries.find((x) => x.kind !== "rest") ?? todayEntries[0]; return `✓ ${e.kind === "rest" ? "Rest" : first(e.what)}`; }
     if (d === today) return todayTitle ? first(todayTitle) : "-";
     if (d < today) { const e = entriesOn(d).find((x) => x.kind !== "rest"); return e ? `✓ ${first(e.what)}` : kindOf(d) === "rest" ? "Rest" : "-"; }
@@ -139,7 +143,7 @@ export default function DayView({ date }: { date: string }) {
 
       <nav className="strip" ref={stripRef} aria-label="Days">
         {window7.map((d) => (
-          <Link key={d} href={hrefFor(d)} className={`${d === date ? "sel" : ""} ${d === today ? "istoday" : ""} ${d < today ? "past" : ""} ${trained(d) ? "done" : ""} k-${kindOf(d)}`} aria-current={d === date ? "date" : undefined}>
+          <Link key={d} href={hrefFor(d)} className={`${goalOn(d) ? "goal" : ""} ${d === date ? "sel" : ""} ${d === today ? "istoday" : ""} ${d < today ? "past" : ""} ${trained(d) ? "done" : ""} k-${kindOf(d)}`} aria-current={d === date ? "date" : undefined}>
             <span className="d">{d === today ? "Today" : dow(d)}</span>
             <span className="dn">{parse(d).getDate()}</span>
             <span className="w">{caption(d)}</span>
@@ -157,6 +161,14 @@ export default function DayView({ date }: { date: string }) {
 
       <div className="two">
         <div className="stack">
+          {goalProg && (
+            <section className="card goalday" aria-label="Goal day">
+              <div className="label">★ Goal day{date > today ? ` · ${Math.round((+parse(date) - +parse(today)) / 86400000)} days to go` : date === today ? " · today" : ""}</div>
+              <div className="title">{goalProg.title}</div>
+              {goalProg.goal && <div>{goalProg.goal}</div>}
+              <div className="row"><Link href={`/plan/program/${goalProg.id}`}>See the program ›</Link>{date >= today && <button onClick={() => askCoach(`Let's plan ${head} - the day my "${goalProg.title}" program is aiming at.`)}>Plan the day with the coach</button>}</div>
+            </section>
+          )}
           {isToday && doneToday && (
             <section className={`card next ${trained(today) ? "done-today" : "rest-today"}`} aria-live="polite">
               <div className="label">{trained(today) ? "✓ Done today" : "Rest day"}</div>
@@ -270,7 +282,7 @@ export default function DayView({ date }: { date: string }) {
             </section>
           )}
 
-          {isFuture && (
+          {isFuture && !(goalProg && !plannedItem) && (
             <section className="card next quiet">
               {plannedItem ? (
                 <>
