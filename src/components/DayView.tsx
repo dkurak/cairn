@@ -107,15 +107,18 @@ export default function DayView({ date }: { date: string }) {
   }
 
   const loggedWorkouts = workoutsOf(dayEntries);
+  const weekDays = [mondayOf(date), addDays(mondayOf(date), 6)];
+  const thisWeek = today >= weekDays[0] && today <= weekDays[1];
+  const weekLabel = thisWeek ? "This week" : `${md(weekDays[0])} - ${md(weekDays[1])}`;
   const head = isToday ? "Today" : parse(date).toLocaleDateString(undefined, { weekday: "long", month: "short", day: "numeric" });
 
   return (
     <div className="page">
       <div className="page-head">
         <div className="row gap-6">
-          <Link href={hrefFor(addDays(date, -1))} className="iconlink" aria-label="Previous day">‹</Link>
-          <h1>{head}</h1>
-          <Link href={hrefFor(addDays(date, 1))} className="iconlink" aria-label="Next day">›</Link>
+          <Link href={hrefFor(addDays(date, -7))} className="iconlink" aria-label="Previous week">‹</Link>
+          <h1 className="weektitle">{weekLabel}</h1>
+          <Link href={hrefFor(addDays(date, 7))} className="iconlink" aria-label="Next week">›</Link>
           {!isToday && <Link href="/" className="ml-6">Back to today</Link>}
         </div>
         <button className="askbtn" onClick={() => askCoach(isToday ? "What should I focus on today?" : `Can we talk about ${head}? `, isToday)}>Ask coach</button>
