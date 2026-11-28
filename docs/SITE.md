@@ -186,6 +186,7 @@ Library modules (`src/lib`): `actions.ts` (all writes, shared by browser and coa
 
 ### Program planning rules
 - **Drafts never touch the live plan.** The coach plans later weeks only (after the current one) as `draft` rows; a draft becomes the plan when its week arrives ("Use the draft") or when the person adopts it early. Re-planning replaces drafts and bumps the revision; nothing is deleted.
+- **Program weeks run Monday to Sunday** (`mondayOf`, `weekRange` in `lib/programs.ts`). A program started mid-week has a short week 1 that ends Sunday; week 2 starts Monday. In a short week 1 only the plan days that fall in it (`itemsInWeek`, walking the plan's weekday labels) are shown and counted; the rest carry into next week. Logged sessions that aren't in the plan show as "not in the plan".
 - **Week status.** Finished week: 80%+ of planned days logged = Done, 50%+ = Partly done, less = Missed. Current week: compared with how much should be done by now - more than one day behind = Behind, more than one ahead = Ahead, else On track. Pain over 3 during a session adds a flag. Each logged session counts for one planned day.
 - **Suggestions.** `programNudge` offers "plan ahead" when no later week is planned, and "re-plan" when the program is behind or flagged and the drafts weren't redone since. Re-plan is always the person's tap (or the coach's offer); never automatic. "Not now" is remembered on the device.
 - **Tone.** The person is fluid: a plan in place is good news. Show it (`ProgramAhead`), never nag about a built week, and the coach celebrates wins and nudges one small step without guilt for misses or changes.
@@ -238,3 +239,4 @@ Still open:
 - 2026-11-28 - History: the continuous pain chart and Body-areas sparklines are replaced by Flare-ups (episodes, calm streak, tour validation, "Call it settled"); `lib/flares.ts`.
 - 2026-11-28: History activity colours grouped by family - ski types share blues, bike/run/hike share oranges.
 - 2026-11-28: Coach: no more pre-filled text (starter pills send straight away; a button's topic shows as a removable chip in front of what you type). New chat + Past chats list (migration 0011 `coach_threads`).
+- 2026-11-28: Program weeks are Monday-Sunday; a mid-week start gets a short week 1 (only its own plan days count), so a log from before the plan no longer ticks a later day.
