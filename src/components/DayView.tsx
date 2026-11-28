@@ -45,6 +45,9 @@ export default function DayView({ date }: { date: string }) {
   const entriesOn = (d: string) => sortedLog(log).filter((e) => e.date === d);
   // one plan item a day: once anything is logged today you're done, and Up next moves to tomorrow
   const todayEntries = entriesOn(today);
+  /** the library workouts behind a day's log entries (by id, else by name), so what you did stays on screen */
+  const workoutsOf = (es: typeof todayEntries) => es.map((e) => workouts.find((w) => w.id === e.workout_id) ?? workouts.find((w) => w.name === e.what)).filter((w, i, a): w is NonNullable<typeof w> => !!w && a.indexOf(w) === i);
+  const doneWorkouts = workoutsOf(todayEntries);
   const doneToday = todayEntries.length > 0;
   const upcoming = doneToday && next.type === "item" ? [next.item, ...projected] : projected;
   const plannedAt = (d: string) => upcoming[offsetOf(d) - 1];
@@ -102,7 +105,7 @@ export default function DayView({ date }: { date: string }) {
     openLog({ itemKey: it.key, whats: names.length ? names : [it.title] });
   }
 
-  const loggedWorkouts = [...new Set(dayEntries.map((e) => e.workout_id).filter((x): x is string => !!x))].map(wById);
+  const loggedWorkouts = workoutsOf(dayEntries);
   const head = isToday ? "Today" : parse(date).toLocaleDateString(undefined, { weekday: "long", month: "short", day: "numeric" });
 
   return (
@@ -161,6 +164,7 @@ export default function DayView({ date }: { date: string }) {
                 <div className="row"><button onClick={doNext}>Do {first(todayTitle) || "the next one"} today anyway</button></div>
               )}
               <LogShortcuts inline />
+              {doneWorkouts.length > 0 && <WorkoutRundowns workouts={doneWorkouts} />}
             </section>
           )}
 
