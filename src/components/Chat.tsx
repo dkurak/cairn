@@ -4,7 +4,7 @@ import { useApp } from "./AppProvider";
 import { defaultWorkoutName } from "@/lib/rules";
 import ProposalCard from "./ProposalCard";
 import { useDictation, useSpeech } from "./voice";
-import type { CoachRow } from "@/lib/types";
+import type { CoachRow, CoachThread } from "@/lib/types";
 
 // tiny markdown: **bold** and "- " bullets (the coach uses both)
 function Rich({ text }: { text: string }) {
@@ -23,8 +23,8 @@ const INTRO = 'Tell me what you did or how something feels and I\'ll log it. Or 
 // one tap to the bigger coaching asks
 const STARTERS: { label: string; text: string; send: boolean }[] = [
   { label: "Check in on my last 5 days", text: "Check in on my last 5 days - what have I been working on, and does it line up with my goals?", send: true },
-  { label: "Plan my week", text: "Plan my week. Here's what I want to do: ", send: false },
-  { label: "My goals", text: "Here's what I'm training for: ", send: false },
+  { label: "Plan my week", text: "Let's plan my week.", send: true },
+  { label: "My goals", text: "I want to talk about my goals.", send: true },
 ];
 
 export default function Chat() {
@@ -32,6 +32,12 @@ export default function Chat() {
   const [rows, setRows] = useState<CoachRow[]>([]);
   const [loaded, setLoaded] = useState(false);
   const [text, setText] = useState("");
+  // a topic handed in from a button ("Adjust week 3 of ..."): shown as a chip and put in front of what you type, never in the box
+  const [prefix, setPrefix] = useState("");
+  // chats: the one on screen, and the saved list (null list = migration 0011 isn't applied, so one long chat as before)
+  const [threadId, setThreadId] = useState<string | null>(null);
+  const [threads, setThreads] = useState<CoachThread[] | null>(null);
+  const [showThreads, setShowThreads] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const logRef = useRef<HTMLDivElement>(null);
@@ -50,11 +56,47 @@ export default function Chat() {
   const dictation = useDictation((t) => setText(t), (t) => { setText(""); void send(t, true); });
   useEffect(() => { if (coachOpen) setTimeout(() => inputRef.current?.focus(), 250); }, [coachOpen]);
 
+  const SEL = "id, role, content, proposal, proposal_status, created_at";
+  const loadThreads = async () => {
+    const { data: t, error: e } = await sb.from("coach_threads").select("id, title, created_at, updated_at").eq("user_id", uid).order("updated_at", { ascending: false }).limit(60);
+    if (e) { setThreads(null); return null; }
+    setThreads((t ?? []) as CoachThread[]);
+    return (t ?? []) as CoachThread[];
+  };
+  const loadRows = async (tid: string | null) => {
+    let q = sb.from("coach_messages").select(SEL).eq("user_id", uid).order("created_at", { ascending: false }).limit(60);
+    if (tid) q = q.eq("thread_id", tid);
+    const { data: d } = await q;
+    return ((d ?? []) as CoachRow[]).reverse();
+  };
+
   useEffect(() => {
-    sb.from("coach_messages").select("id, role, content, proposal, proposal_status, created_at").eq("user_id", uid).order("created_at", { ascending: false }).limit(60)
+    (async () => {
+      const list = await loadThreads();
+      const tid = list?.[0]?.id ?? null;
+      if (tid) setThreadId(tid);
+      const past = list && !list.length ? [] : await loadRows(tid);
       // older messages go in front of anything already sent while this was loading
-      .then(({ data: d }) => { const past = ((d ?? []) as CoachRow[]).reverse(); setRows((now) => [...past.filter((r) => !now.some((x) => x.id === r.id)), ...now]); setLoaded(true); });
+      setRows((now) => [...past.filter((r) => !now.some((x) => x.id === r.id)), ...now]);
+      setLoaded(true);
+    })();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [sb, uid]);
+
+  const newChat = () => {
+    if (busy) return;
+    setThreadId(null); setRows([]); setText(""); setPrefix(""); setError(""); setShowThreads(false);
+    setTimeout(() => inputRef.current?.focus(), 50);
+  };
+  const openThread = async (id: string) => {
+    if (busy) return;
+    setShowThreads(false); setThreadId(id); setError(""); setRows(await loadRows(id));
+  };
+  const deleteThread = async (id: string) => {
+    setThreads((t) => (t ?? []).filter((x) => x.id !== id));
+    await sb.from("coach_threads").delete().eq("id", id);
+    if (id === threadId) { setThreadId(null); setRows([]); }
+  };
 
   useEffect(() => { logRef.current?.scrollTo({ top: logRef.current.scrollHeight }); }, [rows, busy]);
 
@@ -109,8 +151,9 @@ export default function Chat() {
   }
 
   async function send(t: string, spoken = false) {
-    t = t.trim();
+    t = `${prefix}${t.trim() && prefix && !/[\s:]$/.test(prefix) ? " " : ""}${t.trim()}`.trim();
     if (!t || busy) return;
+    setPrefix("");
     speech.cancel();
     setBusy(true);
     setError("");
@@ -119,7 +162,7 @@ export default function Chat() {
     try {
       let res: Response;
       try {
-        res = await fetch("/api/chat", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ text: t }) });
+        res = await fetch("/api/chat", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ text: t, thread_id: threadId }) });
       } catch {
         // "Load failed": the connection dropped, not necessarily the coach
         if (!(await recover(t, sentAt, spoken))) setError("Lost the connection and the coach didn't answer. Try sending it again.");
@@ -131,11 +174,14 @@ export default function Chat() {
         return;
       }
       if (!res.ok) throw new Error(j.error || "failed");
+      if (j.thread_id && j.thread_id !== threadId) setThreadId(j.thread_id);
       showReply(j.rows as CoachRow[], spoken);
     } catch (e) {
       setError(e instanceof Error && e.message !== "failed" ? e.message : "Couldn't reach the coach. Try again.");
     } finally {
       setBusy(false);
+      // a new chat now exists (or a reply was recovered): refresh the list, and follow the newest chat if we have none yet
+      void loadThreads().then((l) => { if (l?.length) setThreadId((cur) => cur ?? l[0].id); });
     }
   }
 
@@ -144,7 +190,7 @@ export default function Chat() {
     consumed.current = outbox.id;
     clearOutbox();
     if (outbox.send) void send(outbox.text);
-    else setText(outbox.text);
+    else { setPrefix(outbox.text); setTimeout(() => inputRef.current?.focus(), 250); }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [loaded, outbox]);
 
@@ -155,6 +201,20 @@ export default function Chat() {
 
   return (
     <div className="chat-page">
+      <div className="chat-bar">
+        <button type="button" onClick={newChat} disabled={busy || (!rows.length && !threadId)}>+ New chat</button>
+        {threads && threads.length > 0 && <button type="button" className="link" onClick={() => setShowThreads((v) => !v)} aria-expanded={showThreads}>{showThreads ? "Hide chats" : `Past chats (${threads.length})`}</button>}
+      </div>
+      {showThreads && threads && (
+        <ul className="threads" aria-label="Past chats">
+          {threads.map((t) => (
+            <li key={t.id} className={t.id === threadId ? "on" : ""}>
+              <button type="button" className="link" onClick={() => void openThread(t.id)}><strong>{t.title}</strong><span className="meta">{new Date(t.updated_at).toLocaleDateString(undefined, { month: "short", day: "numeric" })}</span></button>
+              <button type="button" className="link" aria-label={`Delete chat ${t.title}`} onClick={() => void deleteThread(t.id)}>✕</button>
+            </li>
+          ))}
+        </ul>
+      )}
       <div className="chat-log card" ref={logRef} aria-live="polite">
         <div className="msg ai">{INTRO}</div>
         {rows.map((m) =>
@@ -175,10 +235,11 @@ export default function Chat() {
       </div>
       <div className="starters" role="group" aria-label="Ask the coach">
         {STARTERS.map((st) => (
-          <button key={st.label} type="button" disabled={busy} onClick={() => (st.send ? void send(st.text) : (setText(st.text), inputRef.current?.focus()))}>{st.label}</button>
+          <button key={st.label} type="button" disabled={busy} onClick={() => void send(st.text)}>{st.label}</button>
         ))}
       </div>
-      <form className="chat-form" onSubmit={(e) => { e.preventDefault(); const t = text; setText(""); void send(t); }}>
+      {prefix && <div className="prefix"><span>{prefix.trim().replace(/:$/, "")}</span><button type="button" className="link" onClick={() => setPrefix("")} aria-label="Remove topic">✕</button></div>}
+      <form className="chat-form" onSubmit={(e) => { e.preventDefault(); const t = text; if (!t.trim() && !prefix) return; setText(""); void send(t); }}>
         <input ref={inputRef} value={text} onChange={(e) => setText(e.target.value)} autoComplete="off" placeholder={dictation.listening ? "Listening…" : `Did ${defaultWorkoutName(data)}, pain 3…`} aria-label="Message the coach" />
         {speech.supported && (
           <button type="button" className={`iconbtn ${readAll ? "on" : ""}`} onClick={speech.speaking ? speech.cancel : toggleReadAll}
