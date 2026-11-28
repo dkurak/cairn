@@ -54,7 +54,7 @@ export default function DayView({ date }: { date: string }) {
   const upcoming = doneToday && next.type === "item" ? [next.item, ...projected] : projected;
   /** a day in a later program week that has a plan drafted: that week's day (by its weekday label, else its place in the week) */
   const draftedAt = (d: string) => {
-    if (!prog || state.travel || d <= today) return undefined;
+    if (!prog || d <= today) return undefined; // drafts count even in travel mode: they're the program's intent for those weeks
     const pos = programPosition(prog, today);
     for (let w = pos.week + 1; w <= pos.week + 12; w++) {
       const r = weekRange(prog, w);
