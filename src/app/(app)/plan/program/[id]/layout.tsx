@@ -3,7 +3,7 @@ import Link from "next/link";
 import { useParams } from "next/navigation";
 import type { ReactNode } from "react";
 import { useApp } from "@/components/AppProvider";
-import PhaseExplorer from "@/components/PhaseExplorer";
+import ProgramDashboard from "@/components/ProgramDashboard";
 import { CriteriaList, useProgramActions } from "@/components/Programs";
 import { PageHeader, SectionCard, Tag } from "@/components/ui";
 import { adoptDraftWeek } from "@/lib/actions";
@@ -17,7 +17,7 @@ const KIND = { event: "Event (a date to be ready for)", ongoing: "Ongoing", mile
 
 /** Everything on a program's pages shares this top: the program, its health and actions, and the phases. Only the week below changes. */
 export default function ProgramLayout({ children }: { children: ReactNode }) {
-  const { id, n } = useParams<{ id: string; n?: string }>();
+  const { id } = useParams<{ id: string }>();
   const { data, sb, today, run, askCoach } = useApp();
   const { setStatus, finish } = useProgramActions();
   const p = data.programs.find((x) => x.id === id);
@@ -41,7 +41,6 @@ export default function ProgramLayout({ children }: { children: ReactNode }) {
   const thisWeek = isActive ? weekPlan(data, p, pos.week, today) : null;
   const planned = !!thisWeek && thisWeek.source !== "none" && thisWeek.items.length > 0;
   const isDraft = thisWeek?.source === "draft";
-  const viewWeek = Number.parseInt(n ?? "", 10) || (isActive ? Math.min(pos.week, pos.totalWeeks ?? pos.week) : 1);
 
   return (
     <div className="page">
@@ -91,7 +90,7 @@ export default function ProgramLayout({ children }: { children: ReactNode }) {
         </details>
       </SectionCard>
 
-      <PhaseExplorer p={p} viewWeek={viewWeek} />
+      <ProgramDashboard p={p} />
       {children}
     </div>
   );
