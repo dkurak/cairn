@@ -94,8 +94,9 @@ What you're working toward, this week, and the two switches. Everything you've d
 ### Program `/plan/program/[id]` and week `/plan/program/[id]/week/[n]`
 One layout (`program/[id]/layout.tsx`) so the top never changes while you move around; only the week below swaps.
 1. **Program** card: status, how it's going (with reasons), progress, goal, actions (Build this week / Use the draft / Check in, Adjust this week, Plan ahead, Re-plan the rest, Change program, Pause, ...) and a "Program details" fold (type, dates, equipment, notes, "done when" checks).
-2. **Phases** (`PhaseExplorer`): the phase bar (the phase you're viewing is highlighted), then that phase's goal, "Coming out" (how you should feel), its week chips (dot = drafted ahead) and chips for the workouts planned in it (library ones link to the workout).
-3. **Week** (`WeekView`, the landing is the current week): heading with prev/next; "This week" (status, stats, the redraft / adjust buttons - the coach does the rebuilding), Logged this week, Versions; and **The plan**: one short row per day, tap a day to open its workout tiles. A drafted week shows a Draft tag and the coach's "Why".
+2. **Where you stand** (`ProgramDashboard`, rules in `lib/programDash.ts`): traffic-light gauges - Consistency (planned sessions done), the main area's pain (flaring / calm days), Planned ahead, Goal day countdown (milestones: done-when checks) - plus the overall health tag and reasons.
+3. **The plan** (`ProgramDashboard`): one tile per phase (Now / Next / Done, sessions done) with its goal, "Coming out" and its weeks as a Monday-Sunday grid: each day shows the short workout name, green check = done, red = missed, gold edge = tour, dashed = rest, "★ Goal" on the event day; tap a day for that day, a week label for that week. Replaced the old phase pills (`PhaseExplorer`, deleted).
+4. **Week** (`WeekView`, the landing is the current week): heading with prev/next; "This week" (status, stats, the redraft / adjust buttons - the coach does the rebuilding), Logged this week, Versions; and **The plan**: one short row per day, tap a day to open its workout tiles. A drafted week shows a Draft tag and the coach's "Why".
 The "You're set" tile on Today and Plan is the way in: its title, each week dot and "See the whole plan" link here.
 
 ### Body `/body`
@@ -144,7 +145,7 @@ Account: signed-in line, sign out, set a password. Login: password form, or "ema
 | `VersionList` | one version list (revision, date, note, changed rows, restore); shared by workout and week history | WorkoutHistory, WeekHistory |
 | `WorkoutHistory` | workout versions and restore | Library |
 | `WeekHistory` | program-week revisions, changed days marked, restore | Program week |
-| `WeekView` / `PhaseExplorer` | the week below the program header; the phases + their workouts | program pages |
+| `WeekView` / `ProgramDashboard` | the week below the program header; gauges + phase tiles with week grids | program pages |
 | `PlanItems` | `PlanDayRow` (a day on one short row, tap for tiles), `PlanDayTile` (a day with a tile per workout) and `PlanItemsCompact` (days list with Changed tags) | Program week, ProposalCard |
 | `WeekStatus` | `WeekStatusTag` (On track / Behind / Done ...) and `WeekSourceTag` (Draft / Current plan / As planned) | Program pages |
 | `ProgramNudge` | the "plan ahead" / "re-plan" suggestion banner | Today, Plan |
@@ -247,3 +248,4 @@ Still open:
 - 2026-11-28: Day strip and future days show the drafted weeks' plan for later program weeks (by weekday), not just the rest of the live plan.
 - 2026-11-28: Future days show drafted weeks in travel mode too (they were hidden while traveling).
 - 2026-11-28: Goal day: the day an active/paused event program aims at (`target_date`) gets a "★ Goal day" tile (title, goal, days to go, plan with the coach) on its day page and a gold-edged "★ Goal" tile in the strip.
+- 2026-11-28: Program page dashboard: "Where you stand" gauges (green/amber/red) and one tile per phase with its weeks as a Monday-Sunday grid (planned, done, missed, goal day); replaces the phase pills.
