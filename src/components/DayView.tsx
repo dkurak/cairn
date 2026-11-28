@@ -14,7 +14,7 @@ import { LogShortcuts, PainChip as Chip, SectionCard } from "./ui";
 import { parseISO as parse, weekday as dow, shortDate as md } from "@/lib/format";
 import { deleteEntry, setPhase, skipUpNext, startNextWeek, updateEntry } from "@/lib/actions";
 import { firstTrackedDay } from "@/lib/stats";
-import { activeProgram } from "@/lib/programs";
+import { activeProgram, mondayOf } from "@/lib/programs";
 import { activePlan, addDays, checksFor, defaultWorkoutName, greenLight, itemWorkoutIds, painClass, primaryArea, projectedItems, sortedLog, tours, upNext } from "@/lib/rules";
 import { optEntry, optEntryGone, optPhase } from "@/lib/optimistic";
 
@@ -77,12 +77,13 @@ export default function DayView({ date }: { date: string }) {
     if (!it) return "-";
     return it.cycle ? first(itemWorkoutIds(it, workouts, log).map(wById)[0]?.name ?? it.title) : first(it.title);
   };
-  const window7 = [-3, -2, -1, 0, 1, 2, 3].map((n) => addDays(date, n));
+  // a fixed Monday-Sunday week: tapping a day moves the highlight, not the strip (it only changes when you cross into another week)
+  const window7 = [0, 1, 2, 3, 4, 5, 6].map((n) => addDays(mondayOf(date), n));
   /** a day you trained: green. Rest days stay grey. */
   const trained = (d: string) => d <= today && entriesOn(d).some((e) => e.kind === "workout" || e.kind === "tour");
 
   useEffect(() => { // keep the selected tile in view on narrow screens
-    stripRef.current?.querySelector('[aria-current="date"]')?.scrollIntoView({ inline: "center", block: "nearest" });
+    stripRef.current?.querySelector('[aria-current="date"]')?.scrollIntoView({ inline: "nearest", block: "nearest" });
   }, [date]);
 
   const touring = !!plan?.items.some((i) => i.kind === "tour");

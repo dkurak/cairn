@@ -241,3 +241,4 @@ Still open:
 - 2026-11-28: Program weeks are Monday-Sunday; a mid-week start gets a short week 1 (only its own plan days count), so a log from before the plan no longer ticks a later day.
 - 2026-11-28: Today: the workout rundown is always shown (removed `Collapsible` and Show/Hide workout); "Or log:" shortcuts stay on one row on phones.
 - 2026-11-28: Today: once you've logged, the Done card keeps showing the workout(s) you did (rundown), same as past days.
+- 2026-11-28: Today/day pages: the day strip is a fixed Monday-Sunday week (it no longer re-centres on the selected day).
