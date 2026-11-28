@@ -1,6 +1,7 @@
 "use client";
-import { useEffect, useRef, useState } from "react";
+import { useRef } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useApp } from "./AppProvider";
 import QuickCheck from "./QuickCheck";
 import Recap from "./Recap";
@@ -26,6 +27,8 @@ export default function DayView({ date }: { date: string }) {
   const { state, workouts, log, areas, checks } = data;
   const [editingId, setEditingId] = useState<string | null>(null);
   const stripRef = useRef<HTMLElement>(null);
+  const router = useRouter();
+  const touch = useRef<{ x: number; y: number } | null>(null);
 
   const isToday = date === today;
   const isPast = date < today;
@@ -82,9 +85,6 @@ export default function DayView({ date }: { date: string }) {
   /** a day you trained: green. Rest days stay grey. */
   const trained = (d: string) => d <= today && entriesOn(d).some((e) => e.kind === "workout" || e.kind === "tour");
 
-  useEffect(() => { // keep the selected tile in view on narrow screens
-    stripRef.current?.querySelector('[aria-current="date"]')?.scrollIntoView({ inline: "nearest", block: "nearest" });
-  }, [date]);
 
   const touring = !!plan?.items.some((i) => i.kind === "tour");
   // the tour green light only matters when a tour is close: up next today, or in the next 2 days (never while traveling)
@@ -124,7 +124,15 @@ export default function DayView({ date }: { date: string }) {
         <button className="askbtn" onClick={() => askCoach(isToday ? "What should I focus on today?" : `Can we talk about ${head}? `, isToday)}>Ask coach</button>
       </div>
 
-      <nav className="strip" ref={stripRef} aria-label="Days">
+      <nav className="strip" ref={stripRef} aria-label="Days"
+        onTouchStart={(e) => { touch.current = { x: e.touches[0].clientX, y: e.touches[0].clientY }; }}
+        onTouchEnd={(e) => {
+          // swipe the strip = the week arrows
+          const t = touch.current; touch.current = null;
+          if (!t) return;
+          const dx = e.changedTouches[0].clientX - t.x, dy = e.changedTouches[0].clientY - t.y;
+          if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy) * 1.5) router.push(hrefFor(addDays(date, dx < 0 ? 7 : -7)));
+        }}>
         {window7.map((d) => (
           <Link key={d} href={hrefFor(d)} className={`${d === date ? "sel" : ""} ${d === today ? "istoday" : ""} ${d < today ? "past" : ""} ${trained(d) ? "done" : ""} k-${kindOf(d)}`} aria-current={d === date ? "date" : undefined}>
             <span className="d">{d === today ? "Today" : dow(d)}</span>
