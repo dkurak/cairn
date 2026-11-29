@@ -69,7 +69,8 @@ export type Sess = { id: string; date: string; what: string; group: GroupKey; ve
 export type Window = {
   start: string;       // first day shown: never earlier than the first tracked day
   end: string;
-  weeks: number;       // nominal length of the range (4 / 13 / 52)
+  weeks: number;       // nominal length of the range (4 / 13 / 52): what "the weeks before" compares against
+  spanWeeks: number;   // weeks the window actually covers: the nominal length, or less when tracking began inside it (for per-week averages)
   buckets: number;     // Monday-aligned week columns from `start` to `end`
   clamped: boolean;    // true when tracking began inside the range
   rangeStart: string;  // where the range would start if we had the data
@@ -81,18 +82,22 @@ export function firstTrackedDay(data: AppData): string | null {
   return days.length ? days.reduce((m, d) => (d < m ? d : m)) : null;
 }
 
+/** Weeks from start to today, the same way for every range, so Year matches Max until there's a year of history. */
+const weeksSince = (start: string, today: string) => Math.max(1, Math.ceil((+parse(today) - +parse(start)) / (7 * 86400000)));
+
 export function windowFor(range: RangeKey, today: string, first: string | null): Window {
   if (range === "max") {
     const start = first ?? today;
     const buckets = Math.round((+parse(weekStart(today)) - +parse(weekStart(start))) / (7 * 86400000)) + 1;
-    return { start, end: today, weeks: Math.max(1, Math.ceil((+parse(today) - +parse(start)) / (7 * 86400000))), buckets, clamped: false, rangeStart: start };
+    const weeks = weeksSince(start, today);
+    return { start, end: today, weeks, spanWeeks: weeks, buckets, clamped: false, rangeStart: start };
   }
   const weeks = RANGES.find((r) => r.key === range)!.weeks;
   const rangeStart = addDays(today, -(weeks * 7 - 1));
   const clamped = !!first && first > rangeStart;
   const start = clamped ? (first as string) : rangeStart;
   const buckets = Math.round((+parse(weekStart(today)) - +parse(weekStart(start))) / (7 * 86400000)) + 1;
-  return { start, end: today, weeks, buckets, clamped, rangeStart };
+  return { start, end: today, weeks, spanWeeks: clamped ? Math.min(weeks, weeksSince(start, today)) : weeks, buckets, clamped, rangeStart };
 }
 
 export type WeekBucket = { start: string; count: number; names: string[] };

@@ -198,6 +198,7 @@ Still open:
 - 2026-11-28: Day strip fits the screen (no sideways scroll) and swiping it left/right changes week, same as the arrows.
 - 2026-11-28: Day strip and future days show the drafted weeks' plan for later program weeks (by weekday), not just the rest of the live plan.
 - 2026-11-28: Future days show drafted weeks in travel mode too (they were hidden while traveling).
+- 2026-11-29: History "per week" averages over the weeks the range actually covers (`Window.spanWeeks`): with under a year of history, Year (and Quarter) match Max instead of dividing by 52 (13). "vs the weeks before" still compares full ranges. Tests in `scripts/test-stats.mts`.
 - 2026-11-29: Day header link is just "Today" and the day reads "Mon, Nov 30", so the header stays on one line. Pull to refresh with a spinner in the home-screen app (`PullToRefresh`).
 - 2026-11-29: Taper before Monday/Tuesday events: training ends the Sunday before (`trainingEnd` in `lib/programs.ts`), so the last program week is the taper and the event days show as "Event week" (taper holds, nothing to plan, over only once the date has passed). The coach gets a week-by-week calendar for the active event program. Planned weeks past the new end trigger a "Line the plan up with your event" re-plan suggestion.
 - 2026-11-29: No more drafts in the UI: weeks planned ahead say "Planned" and start by themselves when their week arrives (after the return date if traveling). "Use the draft" banner/buttons removed; "Redraft"/"Draft this week" are now "Rework"/"Plan this week". The coach calls them planned weeks.
