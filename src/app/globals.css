@@ -678,3 +678,5 @@ details.more { display: grid; gap: 8px; }
 .daysep::before, .daysep::after { content: ""; flex: 1; height: 1px; background: var(--line); }
 @media (max-width: 899px) { .tdetail { min-height: 60dvh; } }
 button.pill, a.pill { padding: 6px 14px; min-height: 0; height: auto; line-height: 1.2; font-size: .85rem; }
+
+.starters button.hint { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); max-width: 100%; overflow: hidden; text-overflow: ellipsis; }

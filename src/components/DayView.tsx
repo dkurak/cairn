@@ -138,7 +138,7 @@ export default function DayView({ date }: { date: string }) {
           <Link href={hrefFor(addDays(date, 7))} className="iconlink" aria-label="Next week">›</Link>
           {!isToday && <Link href="/" className="ml-6">Back to today</Link>}
         </div>
-        <button className="askbtn" onClick={() => askCoach(isToday ? "What should I focus on today?" : `Can we talk about ${head}? `, isToday)}>Ask coach</button>
+        <button className="askbtn" onClick={() => askCoach(isToday ? "What should I focus on today?" : `Can we talk about ${head}? `, false)}>Ask coach</button>
       </div>
 
       <nav className="strip" ref={stripRef} aria-label="Days">

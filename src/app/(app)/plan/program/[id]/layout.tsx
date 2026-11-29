@@ -44,7 +44,7 @@ export default function ProgramLayout({ children }: { children: ReactNode }) {
 
   return (
     <div className="page">
-      <PageHeader title={p.title} back={back} coach={{ text: `Check in on my "${p.title}" program - am I on track?`, send: true }} />
+      <PageHeader title={p.title} back={back} coach={{ text: `Check in on my "${p.title}" program - am I on track?` }} />
       <SectionCard title="Program" aside={<span className="row nowrap gap-6">{health && health.state !== "unknown" && <Tag tone={health.tone}>{health.label}</Tag>}<Tag>{STATUS[p.status]}</Tag></span>}>
         <span className="note">{positionLabel(p, pos, crit ?? undefined)}</span>
         {p.goal && <p className="m0 clamp2" title={p.goal}>{p.goal}</p>}
