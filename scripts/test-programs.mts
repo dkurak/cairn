@@ -10,21 +10,29 @@ const base: Program = {
   criteria: [], resumes_id: null, completed_at: null, outcome: "",
   phases: [{ name: "Base", weeks: 3, focus: "aerobic" }, { name: "Build", weeks: 3, focus: "long days" }, { name: "Peak", weeks: 1, focus: "big day sim" }, { name: "Taper", weeks: 1, focus: "fresh legs" }],
 };
+// Program weeks run Monday-Sunday (lib/programs.ts mondayOf). `base` starts Fri Nov 27, so week 1 is the short
+// Fri-Sun Nov 27-29 and week 2 starts Mon Nov 30. The event (Mon Jan 18) falls in week 9 = the week of Jan 18.
+// Phases 3/3/1/1 = 8, so Base stretches to 4: Base wk 1-4 (to Dec 20), Build 5-7 (Dec 21 - Jan 10), Peak 8 (Jan 11-17), Taper 9.
 let n = 0;
 const test = (name: string, fn: () => void) => { fn(); n++; console.log("ok -", name); };
 
-test("event length comes from the date", () => assert.equal(programWeeks(base), 8)); // Nov 27 -> Jan 18 = 53 days
+test("event length: Monday weeks from the start's week to the event's week", () => assert.equal(programWeeks(base), 9));
 test("week 1 on the start day, Base phase", () => {
   const p = programPosition(base, "2026-11-27");
   assert.deepEqual([p.week, p.phase, p.phaseIndex, p.daysToTarget, p.over], [1, "Base", 0, 52, false]);
 });
-test("week 4 is Build", () => assert.equal(programPosition(base, "2026-12-18").phase, "Build"));
+test("Base runs through week 4, Build starts week 5 (Mon Dec 21)", () => {
+  assert.deepEqual([programPosition(base, "2026-11-30").week, programPosition(base, "2026-11-30").phase], [2, "Base"]); // a Monday starts week 2
+  assert.deepEqual([programPosition(base, "2026-12-20").week, programPosition(base, "2026-12-20").phase], [4, "Base"]);
+  assert.deepEqual([programPosition(base, "2026-12-21").week, programPosition(base, "2026-12-21").phase], [5, "Build"]);
+  assert.equal(programPosition(base, "2027-01-15").phase, "Peak"); // the week before the event
+});
 test("last week is Taper, event day not over", () => {
   const p = programPosition(base, "2027-01-18");
-  assert.deepEqual([p.week, p.phase, p.daysToTarget, p.over], [8, "Taper", 0, false]);
+  assert.deepEqual([p.week, p.phase, p.daysToTarget, p.over], [9, "Taper", 0, false]);
 });
 test("after the event it's over", () => assert.equal(programPosition(base, "2027-01-19").over, true));
-test("label", () => assert.equal(positionLabel(base, programPosition(base, "2026-12-18")), "Week 4 of 8 · Build · 31 days to Jan 18"));
+test("label", () => assert.equal(positionLabel(base, programPosition(base, "2026-12-21")), "Week 5 of 9 · Build · 28 days to Jan 18"));
 test("ongoing programs cycle their phases", () => {
   const p: Program = { ...base, kind: "ongoing", target_date: null, phases: [{ name: "Load", weeks: 3, focus: "" }, { name: "Easy", weeks: 1, focus: "" }] };
   assert.equal(programPosition(p, "2026-12-18").phase, "Easy"); // week 4
@@ -34,29 +42,38 @@ test("ongoing programs cycle their phases", () => {
 test("needs a new week when the plan is for an older week", () => {
   const data = { programs: [base] };
   const plan = { id: "pl", owner_id: "u", name: "", kind: "home" as const, items: [], program_id: "p1", program_week: 1 };
-  assert.equal(needsNewWeek(data, plan, "2026-11-30"), null); // still week 1
+  assert.equal(needsNewWeek(data, plan, "2026-11-29"), null); // Sunday: still week 1
+  assert.equal(needsNewWeek(data, plan, "2026-11-30")?.pos.week, 2); // Monday: week 2
   assert.equal(needsNewWeek(data, plan, "2026-12-04")?.pos.week, 2);
   assert.equal(needsNewWeek(data, { ...plan, program_id: null, program_week: null }, "2026-11-28")?.pos.week, 1); // plan not tied to it yet
   assert.equal(needsNewWeek({ programs: [{ ...base, status: "paused" }] }, plan, "2026-12-04"), null);
 });
 test("event started late: base is shorter, taper still lands on the date", () => {
-  const late = { ...base, start_date: "2026-12-11" }; // 6 weeks out, phases add up to 8
-  assert.equal(programWeeks(late), 6);
-  assert.equal(programPosition(late, "2026-12-11").phase, "Base"); // week 1 = Base's last week
-  assert.equal(programPosition(late, "2026-12-18").phase, "Build");
-  assert.equal(programPosition(late, "2027-01-15").phase, "Taper");
+  const late = { ...base, start_date: "2026-12-11" }; // Fri: weeks of Dec 7 ... Jan 18 = 7, phases add up to 8
+  assert.equal(programWeeks(late), 7);
+  assert.equal(programPosition(late, "2026-12-11").phase, "Base"); // Base trimmed to 2 weeks
+  assert.equal(programPosition(late, "2026-12-18").phase, "Base");
+  assert.equal(programPosition(late, "2026-12-21").phase, "Build");
+  assert.equal(programPosition(late, "2027-01-15").phase, "Peak");
+  assert.equal(programPosition(late, "2027-01-18").phase, "Taper");
 });
 test("event planned early: phases still end on the date", () => {
-  const early = { ...base, start_date: "2026-11-13" }; // 10 weeks out, phases add up to 8
+  const early = { ...base, start_date: "2026-11-13" }; // Fri: weeks of Nov 9 ... Jan 18 = 11, Base stretches to 6
+  assert.equal(programWeeks(early), 11);
   assert.equal(programPosition(early, "2026-11-13").phase, "Base");
-  assert.equal(programPosition(early, "2027-01-15").phase, "Taper");
+  assert.equal(programPosition(early, "2027-01-15").phase, "Peak");
+  assert.equal(programPosition(early, "2027-01-18").phase, "Taper");
 });
 test("phase bar weeks always add up to the weeks left", () => {
-  assert.deepEqual(effectivePhases({ ...base, start_date: "2026-11-06" }).map((x) => x.weeks), [6, 3, 1, 1]); // 11 weeks out
-  assert.deepEqual(effectivePhases({ ...base, start_date: "2026-12-11" }).map((x) => x.weeks), [1, 3, 1, 1]); // 6 weeks out
-  assert.deepEqual(effectivePhases({ ...base, start_date: "2027-01-01" }).map((x) => [x.name, x.weeks]), [["Build", 1], ["Peak", 1], ["Taper", 1]]); // 3 weeks out
+  assert.deepEqual(effectivePhases({ ...base, start_date: "2026-11-06" }).map((x) => x.weeks), [7, 3, 1, 1]); // weeks of Nov 2 ... Jan 18 = 12
+  assert.deepEqual(effectivePhases({ ...base, start_date: "2026-12-11" }).map((x) => x.weeks), [2, 3, 1, 1]); // 7
+  assert.deepEqual(effectivePhases({ ...base, start_date: "2027-01-01" }).map((x) => [x.name, x.weeks]), [["Build", 2], ["Peak", 1], ["Taper", 1]]); // 4: Base gone, Build trimmed
+  for (const start of ["2026-11-06", "2026-11-27", "2026-12-11", "2027-01-01"]) {
+    const p = { ...base, start_date: start };
+    assert.equal(effectivePhases(p).reduce((a, x) => a + x.weeks, 0), programWeeks(p), start);
+  }
 });
-// a hip rehab milestone, started Nov 22 after the tour
+// a hip rehab milestone, started Sun Nov 22 after the tour: week 1 is just that Sunday, week 2 starts Mon Nov 23
 const rehab: Program = { ...base, title: "Hip rehab", kind: "milestone", target_date: "2026-12-15", start_date: "2026-11-22",
   phases: [{ name: "Calm", weeks: 1, focus: "" }, { name: "Load", weeks: 2, focus: "" }, { name: "Return", weeks: 1, focus: "" }],
   criteria: [
@@ -94,7 +111,7 @@ test("a tour waiting on its morning check says so", () => {
 test("milestones have no end week and don't go 'over'; last phase holds", () => {
   const p = programPosition(rehab, "2027-01-10");
   assert.deepEqual([p.totalWeeks, p.over, p.phase], [null, false, "Return"]);
-  assert.equal(positionLabel(rehab, programPosition(rehab, "2026-11-27"), { met: 1, total: 3 }), "Week 1 · Calm · 1 of 3 checks met · aiming for Dec 15");
+  assert.equal(positionLabel(rehab, programPosition(rehab, "2026-11-27"), { met: 1, total: 3 }), "Week 2 · Load · 1 of 3 checks met · aiming for Dec 15");
 });
 test("update: only real changes, before and after", () => {
   const r = programChanges(rehab, { target_date: "2026-12-20", days_per_week: 4, title: "Hip rehab" }, "2026-11-27");
