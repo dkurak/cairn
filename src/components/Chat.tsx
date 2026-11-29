@@ -35,6 +35,8 @@ export default function Chat() {
   const [text, setText] = useState("");
   // a topic handed in from a button ("Adjust week 3 of ..."): shown as a chip and put in front of what you type, never in the box
   const [prefix, setPrefix] = useState("");
+  // a suggested question from an "Ask coach" button: a pill to tap, never sent on its own
+  const [hint, setHint] = useState("");
   // chats: the one on screen, and the saved list (null list = migration 0011 isn't applied, so one long chat as before)
   const [threadId, setThreadId] = useState<string | null>(null);
   const [threads, setThreads] = useState<CoachThread[] | null>(null);
@@ -160,7 +162,7 @@ export default function Chat() {
   async function send(t: string, spoken = false) {
     t = `${prefix}${t.trim() && prefix && !/[\s:]$/.test(prefix) ? " " : ""}${t.trim()}`.trim();
     if (!t || busy) return;
-    setPrefix("");
+    setPrefix(""); setHint("");
     speech.cancel();
     setBusy(true);
     setError("");
@@ -197,7 +199,8 @@ export default function Chat() {
     consumed.current = outbox.id;
     clearOutbox();
     if (outbox.send) void send(outbox.text);
-    else { setPrefix(outbox.text); setTimeout(() => inputRef.current?.focus(), 250); }
+    else if (/[\s:]$/.test(outbox.text)) { setPrefix(outbox.text); setTimeout(() => inputRef.current?.focus(), 250); } // an unfinished sentence: a chip in front of what you type
+    else { setHint(outbox.text); setTimeout(() => inputRef.current?.focus(), 250); } // a whole question: a pill you can tap
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [loaded, outbox]);
 
@@ -242,6 +245,7 @@ export default function Chat() {
         {dictation.error && <div className="msg ai" role="alert">{dictation.error}</div>}
       </div>
       <div className="starters" role="group" aria-label="Ask the coach">
+        {hint && <button type="button" className="hint" disabled={busy} onClick={() => void send(hint)} title="Tap to ask">{hint}</button>}
         {STARTERS.map((st) => (
           <button key={st.label} type="button" disabled={busy} onClick={() => void send(st.text)}>{st.label}</button>
         ))}

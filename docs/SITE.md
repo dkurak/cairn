@@ -259,3 +259,4 @@ Still open:
 - 2026-11-28: Laptop menu: hover the three lines to peek at the menu (overlays the page, closes when the mouse leaves); click to pin it open as before.
 - 2026-11-28: Coach pane header is just "Coach" + a close button; the toolbar under it is + New chat / Past chats / Topics (pills). On laptop the cairn logo is the menu button (hover to peek, click to pin) instead of three lines.
 - 2026-11-29: Coach topics: two-pane (wide list + ongoing thread with day dividers and a composer to continue the discussion in the topic); "Move to" is now a subtle hover ⋯; header buttons same size.
+- 2026-11-29: The "Ask coach" header buttons never send anything: a whole question becomes a tappable pill in the coach pane (tap to ask), an unfinished sentence becomes the topic chip. Action buttons (Build this week, Use the draft...) still send.
