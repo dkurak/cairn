@@ -59,7 +59,7 @@ export default function ProgramLayout({ children }: { children: ReactNode }) {
           {isActive ? (
             <>
               {!pos.over && !planned && <button className="primary" onClick={() => askCoach(`Build week ${pos.week} of my "${p.title}" program.`)}>Build this week</button>}
-              {!pos.over && isDraft && <button className="primary" onClick={() => run(() => adoptDraftWeek(sb, data, p, pos.week), "Couldn't start that week. Try again.")}>Use the draft</button>}
+              {!pos.over && isDraft && <button className="primary" onClick={() => run(() => adoptDraftWeek(sb, data, p, pos.week), "Couldn't start that week. Try again.")}>Start this week</button>}
               {!pos.over && planned && !isDraft && <button className="primary" onClick={() => askCoach(`Check in on my "${p.title}" program - am I on track?`)}>Check in</button>}
               {!pos.over && planned && <button onClick={() => askCoach(`Adjust week ${pos.week} of my "${p.title}" program: `, false)}>Adjust this week</button>}
               {data.weekPlansReady && undrafted.length > 0 && <button onClick={() => askCoach(planAheadPrompt(p, undrafted))}>Plan ahead</button>}

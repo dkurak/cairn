@@ -1,9 +1,10 @@
 "use client";
-import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { createClient } from "@/lib/supabase/client";
-import { canResumeTravel, creditUpNext, loadAll, logEntries, markDone, saveWeekDrafts, setTravel, writeLivePlan, writeRow } from "@/lib/actions";
+import { adoptDraftWeek, canResumeTravel, creditUpNext, loadAll, logEntries, markDone, saveWeekDrafts, setTravel, writeLivePlan, writeRow } from "@/lib/actions";
 import { programPosition } from "@/lib/programs";
+import { weekToStart } from "@/lib/programWeeks";
 import { todayISO } from "@/lib/rules";
 import { workoutSaveTarget, type PlanProposal, type Proposal, type WorkoutProposal } from "@/lib/proposals";
 import type { AppData, PlanItem, TravelInfo } from "@/lib/types";
@@ -166,6 +167,18 @@ export default function AppProvider({ initial, children }: { initial: AppData; c
       void run(() => setTravel(sb, data.state, true)).then((ok) => ok && setStatus("Back to your trip - picking up the travel set where you left off."));
     } else setTravelSheet(true);
   }, [data.state, run, sb]);
+
+  // a week planned ahead becomes the plan by itself when it arrives (after the trip, if traveling): no tap needed
+  const started = useRef<string | null>(null);
+  useEffect(() => {
+    const due = weekToStart(data, today);
+    if (!due) return;
+    const key = `${due.program.id}|${due.week}`;
+    if (started.current === key) return; // once per week per session, even if the save fails
+    started.current = key;
+    void run(() => adoptDraftWeek(sb, data, due.program, due.week), "Couldn't start this week's plan. Pull to refresh to try again.")
+      .then((ok) => ok && setStatus(`Week ${due.week} of ${due.program.title} started - it's your plan now.`));
+  }, [data, today, run, sb]);
 
   const value: Ctx = { data, sb, uid, today, status, setStatus, run, openLog: setSheet, openTravel, saveProposal, askCoach, coachOpen, setCoachOpen, outbox, clearOutbox: () => setOutbox(null) };
 

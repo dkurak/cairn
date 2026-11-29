@@ -34,7 +34,7 @@ export default function WeekHistory({ program, week }: { program: Program; week:
           key: String(v.revision),
           title: <><strong>Revision {v.revision}</strong> · {stampDate(v.changed_at)}</>,
           note: v.note || undefined,
-          tags: <>{v.revision === current && <Tag>Current</Tag>}{v.status === "draft" && <Tag tone="accent">Draft</Tag>}</>,
+          tags: <>{v.revision === current && <Tag>Current</Tag>}{v.status === "draft" && <Tag tone="accent">Planned ahead</Tag>}</>,
           body: (
             <>
               <PlanItemsCompact items={v.items} workouts={data.workouts} changed={before ? changedItemKeys(before.items, v.items) : undefined} />

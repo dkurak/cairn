@@ -98,7 +98,7 @@ function ProgramWeeksBody({ p, data }: { p: ProgramWeeksProposal; data: AppData 
           <WorkoutDiff p={w} data={data} />
         </details>
       ))}
-      <span className="note">Saved as drafts: the plan you&apos;re following now isn&apos;t touched. A draft becomes your plan when its week arrives.</span>
+      <span className="note">Saved as your plan for those weeks: each one starts by itself when its week arrives. This week&apos;s plan isn&apos;t touched.</span>
     </>
   );
 }

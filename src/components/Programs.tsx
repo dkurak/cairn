@@ -4,7 +4,6 @@ import { useApp } from "./AppProvider";
 import PhaseBar from "./PhaseBar";
 import { activeProgram, effectivePhases, evaluateCriteria, needsNewWeek, positionLabel, programPosition } from "@/lib/programs";
 import { programHealth, storedWeek, weekPlan } from "@/lib/programWeeks";
-import { adoptDraftWeek } from "@/lib/actions";
 import { activePlan } from "@/lib/rules";
 import { shortDate as fmtDate } from "@/lib/format";
 import { ConfirmButton, SectionCard, Tag } from "./ui";
@@ -49,25 +48,18 @@ export function CriteriaList({ crit }: { crit: NonNullable<ReturnType<typeof eva
 
 /** "Week 4 of Jan 18 big ski day (Build) - get this week's plan" when the program has moved on. */
 export function ProgramWeekBanner() {
-  const { data, sb, run, askCoach } = useApp();
+  const { data, askCoach } = useApp();
   const due = needsNewWeek(data, data.state.travel ? undefined : activePlan(data));
   if (!due || data.state.travel) return null;
   const { program: p, pos } = due;
-  const draft = storedWeek(data, p.id, pos.week);
-  const hasDraft = !!draft && (draft.status ?? "live") === "draft";
+  const row = storedWeek(data, p.id, pos.week);
+  if (row && (row.status ?? "live") === "draft") return null; // planned ahead: it starts by itself (AppProvider)
   return (
     <div className="banner good">
       <strong>Week {pos.week}{pos.totalWeeks ? ` of ${pos.totalWeeks}` : ""} · {p.title}</strong>
-      <span>{pos.phase ? `${pos.phase}: ${pos.phaseFocus}. ` : ""}{hasDraft ? "This week was drafted ahead. Use it as is, or have the coach adjust it to what you've done." : "Time for this week's plan."}</span>
+      <span>{pos.phase ? `${pos.phase}: ${pos.phaseFocus}. ` : ""}Time for this week&apos;s plan.</span>
       <div className="row">
-        {hasDraft ? (
-          <>
-            <button className="primary" onClick={() => run(() => adoptDraftWeek(sb, data, p, pos.week), "Couldn't start that week. Try again.")}>Use the draft</button>
-            <button onClick={() => askCoach(`Rewrite week ${pos.week} of my "${p.title}" program, starting from the draft and what I've actually done since.`)}>Adjust it first</button>
-          </>
-        ) : (
-          <button className="primary" onClick={() => askCoach(`Build week ${pos.week} of my "${p.title}" program.`)}>Build this week</button>
-        )}
+        <button className="primary" onClick={() => askCoach(`Build week ${pos.week} of my "${p.title}" program.`)}>Build this week</button>
         <Link href={programHref(p.id, pos.week)}>See the week</Link>
       </div>
     </div>
