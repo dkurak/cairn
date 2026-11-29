@@ -7,7 +7,7 @@ import { useDictation, useSpeech } from "./voice";
 import type { CoachRow, CoachThread } from "@/lib/types";
 
 // tiny markdown: **bold** and "- " bullets (the coach uses both)
-function Rich({ text }: { text: string }) {
+export function Rich({ text }: { text: string }) {
   const bold = (t: string) => t.split(/(\*\*[^*]+\*\*)/g).map((p, i) => (p.startsWith("**") && p.endsWith("**") ? <strong key={i}>{p.slice(2, -2)}</strong> : p));
   const lines = text.split("\n");
   const out: React.ReactNode[] = [];
@@ -88,6 +88,12 @@ export default function Chat() {
     setThreadId(null); setRows([]); setText(""); setPrefix(""); setError(""); setShowThreads(false);
     setTimeout(() => inputRef.current?.focus(), 50);
   };
+  useEffect(() => { // the Topics page's "+ New chat"
+    const h = () => newChat();
+    window.addEventListener("cairn:newchat", h);
+    return () => window.removeEventListener("cairn:newchat", h);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  });
   const openThread = async (id: string) => {
     if (busy) return;
     setShowThreads(false); setThreadId(id); setError(""); setRows(await loadRows(id));

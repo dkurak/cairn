@@ -4,7 +4,7 @@
 > an API route or a database migration updates this file in the same change. Add a line to the
 > [Changelog](#9-changelog) at the bottom. (The rule is also in `CLAUDE.md`, so cloud sessions follow it too.)
 
-As of 2026-11-28, migrations 0001-0011. (0011 `coach_threads`: without it the coach is one long chat, as before.) (0008 `program_weeks` and 0009 draft weeks + week versions must be applied in Supabase for planning ahead; without them the app falls back to the old behavior and the program pages say so.)
+As of 2026-11-28, migrations 0001-0012. (0011 `coach_threads`: without it the coach is one long chat, as before.) (0008 `program_weeks` and 0009 draft weeks + week versions must be applied in Supabase for planning ahead; without them the app falls back to the old behavior and the program pages say so.)
 
 ---
 
@@ -118,6 +118,9 @@ Watch card (bundle the week's `.fit` files, "update watch" flags) - search + cat
 ### Workout `/library/[id]`
 One workout in full: tags (category, version, yours/shared, "update watch"), the rundown, Change with coach and Download .fit, **Where it's used** (plan items that include it), **When you did it** (your log entries for it), **Version history** (view and restore).
 
+### Coach topics `/coach`
+The coach chat (right pane, `Chat.tsx`) is a stream of thought, one chat at a time (+ New chat, Past chats). This page is the same Q&A filed by topic (`CoachTopics.tsx`): topic list with search (titles, summaries and the words inside every Q&A), a topic read like a chat, per-Q&A "Move to…", rename / delete a topic, and **Organize** (`/api/organize`) for Q&As not filed yet. Needs migrations 0011 and 0012; without 0012 the page says so.
+
 ### Account `/account` and Login `/login`
 Account: signed-in line, sign out, set a password. Login: password form, or "email me a link".
 
@@ -157,6 +160,7 @@ Account: signed-in line, sign out, set a password. Login: password form, or "ema
 
 | Route | Purpose |
 |---|---|
+| `POST /api/organize` | files the unorganized coach Q&As (a user message + its reply, actions and cards) into topics: existing ones first, new ones when nothing fits. 60 Q&As per call. |
 | `POST /api/chat` | the coach (Claude, tool use). Saves every message to `coach_messages` (per chat via `thread_id`; a new chat is created from the first message when none is sent). The coach only sees the current chat's messages, plus the app's data. |
 | `GET /api/garmin` | builds a `.fit` (one workout) or a `.zip` (the week) |
 | `GET /api/recap` | the short AI recap shown on Today (includes the plan-ahead / re-plan suggestion) |
@@ -177,6 +181,7 @@ Coach tools (`/api/chat`): `log_session`, `pain_check`, `add_pain_area`, `propos
 | 0007 | `programs`, `plans.program_id / program_week` |
 | 0008 | `program_weeks` (every program week kept as planned; saved when a plan is written for a program week) |
 | 0010 | `activities` (imported watch activities, one row each; gym strength lives only here) |
+| 0012 | `coach_topics` + `coach_messages.topic_id` (Q&As filed by topic, across chats; null = not organized yet) |
 | 0011 | `coach_threads` + `coach_messages.thread_id` (separate chats; existing messages become one "Earlier chats" thread) |
 | 0009 | `program_weeks.status` (draft / live), `revision`, `note`; `program_week_versions` (written by trigger, like workout versions) |
 
@@ -250,3 +255,4 @@ Still open:
 - 2026-11-28: Goal day: the day an active/paused event program aims at (`target_date`) gets a "★ Goal day" tile (title, goal, days to go, plan with the coach) on its day page and a gold-edged "★ Goal" tile in the strip.
 - 2026-11-28: Program page dashboard: "Where you stand" gauges (green/amber/red) and one tile per phase with its weeks as a Monday-Sunday grid (planned, done, missed, goal day); replaces the phase pills.
 - 2026-11-28: Opening a page scrolls to its top (`Shell`); moving between the weeks of one program keeps your place.
+- 2026-11-28: Coach pane can be widened (drag its left edge, arrows, double-click for wide/normal; remembered). New `/coach` page "Coach topics": Q&As filed by topic (migration 0012, `/api/organize`), search across topics and chats, read a topic like a chat, move a Q&A to another/new topic, rename/delete topics. Reached from "Topics" in the coach pane header.
