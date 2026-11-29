@@ -44,9 +44,9 @@ export default function Find() {
             </div>
           ))}
           <div className="banner good">
-            <strong>Want it built around you?</strong>
+            <strong>Want it built around you? (coming soon)</strong>
             <span>With an account the coach turns this into a weekly plan that fits your goals, your time and anything that hurts - and keeps your log.</span>
-            <div className="row"><Link href="/login?mode=signup" className="pill primary">Create a free account</Link></div>
+            <div className="row"><Link href="/login?mode=signup" className="pill primary">Create an account</Link></div>
           </div>
         </section>
       )}
