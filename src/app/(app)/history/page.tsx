@@ -71,7 +71,7 @@ export default function History() {
         <StatTile
           label={`Sessions · ${periodLabel}`}
           value={String(st.sess.length)}
-          sub={st.series.length ? `${(st.sess.length / Math.max(1, st.win.weeks)).toFixed(1)} per week` : undefined}
+          sub={st.series.length ? `${(st.sess.length / st.win.spanWeeks).toFixed(1)} per week` : undefined}
           delta={sessionDelta == null ? null : { text: `${sessionDelta > 0 ? "+" : ""}${sessionDelta} vs the ${st.win.weeks} weeks before`, dir: sessionDelta > 0 ? "up" : sessionDelta < 0 ? "down" : "flat", good: null }}
         />
         <StatTile label="Active days" value={String(activeDays)} sub={`of ${st.totalDays} days`} />
