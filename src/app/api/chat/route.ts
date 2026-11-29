@@ -342,7 +342,7 @@ export async function POST(req: Request) {
   const userId = claims?.claims?.sub;
   if (!userId) return NextResponse.json({ error: "Sign in first" }, { status: 401 });
 
-  const body = (await req.json().catch(() => null)) as { text?: string; thread_id?: string | null } | null;
+  const body = (await req.json().catch(() => null)) as { text?: string; thread_id?: string | null; topic_id?: string | null } | null;
   const userText = (body?.text ?? "").trim().slice(0, 2000);
   if (!userText) return NextResponse.json({ error: "Bad request" }, { status: 400 });
 
@@ -351,7 +351,13 @@ export async function POST(req: Request) {
   const stamp = (i: number) => new Date(Date.now() + i).toISOString();
   // a chat thread: the one sent, or a new one titled from this first message. Without migration 0011, no threads (one long chat).
   let threadId: string | null = null;
-  {
+  // continuing a conversation inside a topic (the Coach topics page): messages belong to the topic, not to a chat thread
+  let topic: { id: string; title: string; summary: string } | null = null;
+  if (body?.topic_id) {
+    const { data: t } = await sb.from("coach_topics").select("id, title, summary").eq("id", body.topic_id).eq("user_id", userId).maybeSingle();
+    topic = t ?? null;
+  }
+  if (!topic) {
     const sent = body?.thread_id;
     if (sent) {
       const { data: t } = await sb.from("coach_threads").select("id").eq("id", sent).eq("user_id", userId).maybeSingle();
@@ -363,11 +369,11 @@ export async function POST(req: Request) {
       threadId = te ? null : t.id;
     }
   }
-  const tcol = threadId ? { thread_id: threadId } : {};
+  const tcol = topic ? { topic_id: topic.id } : threadId ? { thread_id: threadId } : {};
   const { error: insErr } = await sb.from("coach_messages").insert({ user_id: userId, role: "user", content: userText, created_at: stamp(0), ...tcol });
   if (insErr) return NextResponse.json({ error: "Couldn't save that message" }, { status: 500 });
   let pastQ = sb.from("coach_messages").select("role, content").eq("user_id", userId).in("role", ["user", "assistant"]).is("proposal", null).neq("content", "").order("created_at", { ascending: false }).limit(14);
-  if (threadId) pastQ = pastQ.eq("thread_id", threadId);
+  if (topic) pastQ = pastQ.eq("topic_id", topic.id); else if (threadId) pastQ = pastQ.eq("thread_id", threadId);
   const { data: past } = await pastQ;
   const history = (past ?? []).reverse() as { role: "user" | "assistant"; content: string }[];
   while (history.length && history[0].role !== "user") history.shift();
@@ -616,7 +622,7 @@ export async function POST(req: Request) {
         max_tokens: 16000,
         system: [
           { type: "text", text: libraryText(data), cache_control: { type: "ephemeral" } },
-          { type: "text", text: systemPrompt(data) },
+          { type: "text", text: systemPrompt(data) + (topic ? `\n\nThis conversation is filed under the topic "${topic.title}"${topic.summary ? ` (${topic.summary})` : ""}. The person is continuing an ongoing discussion about it: build on what was said earlier here, and stay on this topic unless they move on.` : "") },
         ],
         tools: TOOLS,
         messages,
@@ -645,6 +651,7 @@ export async function POST(req: Request) {
       ...proposals.map((p) => ({ role: "assistant", content: "", proposal: p, proposal_status: "open" })),
     ].map((r, i) => ({ user_id: userId, ...r, created_at: stamp(i + 1), ...tcol }));
     const { data: rows } = await sb.from("coach_messages").insert(toInsert).select("id, role, content, proposal, proposal_status, created_at");
+    if (topic) await sb.from("coach_topics").update({ updated_at: new Date().toISOString() }).eq("id", topic.id);
     if (threadId) await sb.from("coach_threads").update({ updated_at: new Date().toISOString() }).eq("id", threadId);
     return NextResponse.json({ rows: rows ?? [], thread_id: threadId });
   } catch (e) {

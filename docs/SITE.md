@@ -119,7 +119,7 @@ Watch card (bundle the week's `.fit` files, "update watch" flags) - search + cat
 One workout in full: tags (category, version, yours/shared, "update watch"), the rundown, Change with coach and Download .fit, **Where it's used** (plan items that include it), **When you did it** (your log entries for it), **Version history** (view and restore).
 
 ### Coach topics `/coach`
-The coach chat (right pane, `Chat.tsx`) is a stream of thought, one chat at a time (+ New chat, Past chats). This page is the same Q&A filed by topic (`CoachTopics.tsx`): topic list with search (titles, summaries and the words inside every Q&A), a topic read like a chat, per-Q&A "Move to…", rename / delete a topic, and **Organize** (`/api/organize`) for Q&As not filed yet. Needs migrations 0011 and 0012; without 0012 the page says so.
+The coach chat (right pane, `Chat.tsx`) is a stream of thought, one chat at a time (+ New chat, Past chats). This page is the same Q&A filed by topic (`CoachTopics.tsx`): topic list with search (titles, summaries and the words inside every Q&A), a topic read as one ongoing thread (day dividers; a composer at the bottom keeps the conversation going in it - `/api/chat` with `topic_id`, the coach sees that topic's earlier Q&As), a subtle hover "⋯" per Q&A to move it if it landed in the wrong topic, rename / delete a topic, and **Organize** (`/api/organize`) for Q&As not filed yet. Needs migrations 0011 and 0012; without 0012 the page says so.
 
 ### Account `/account` and Login `/login`
 Account: signed-in line, sign out, set a password. Login: password form, or "email me a link".
@@ -258,3 +258,4 @@ Still open:
 - 2026-11-28: Coach pane can be widened (drag its left edge, arrows, double-click for wide/normal; remembered). New `/coach` page "Coach topics": Q&As filed by topic (migration 0012, `/api/organize`), search across topics and chats, read a topic like a chat, move a Q&A to another/new topic, rename/delete topics. Reached from "Topics" in the coach pane header.
 - 2026-11-28: Laptop menu: hover the three lines to peek at the menu (overlays the page, closes when the mouse leaves); click to pin it open as before.
 - 2026-11-28: Coach pane header is just "Coach" + a close button; the toolbar under it is + New chat / Past chats / Topics (pills). On laptop the cairn logo is the menu button (hover to peek, click to pin) instead of three lines.
+- 2026-11-29: Coach topics: two-pane (wide list + ongoing thread with day dividers and a composer to continue the discussion in the topic); "Move to" is now a subtle hover ⋯; header buttons same size.

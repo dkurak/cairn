@@ -656,3 +656,25 @@ details.more { display: grid; gap: 8px; }
 
 .chat-bar .pill { flex: none; width: auto; }
 .chat-bar .pill { padding: 6px 14px; min-height: 0; height: auto; line-height: 1.2; font-size: .85rem; }
+
+/* coach topics: list + an ongoing thread you can keep talking in */
+@media (min-width: 900px) {
+  .page.wide { max-width: 1500px; }
+  .topics { grid-template-columns: minmax(300px, 380px) minmax(0, 1fr); }
+  .tdetail { height: calc(100dvh - 300px); min-height: 420px; }
+  .tlist { max-height: calc(100dvh - 300px); overflow-y: auto; }
+}
+.tdetail { display: grid; grid-template-rows: auto auto minmax(0, 1fr) auto; gap: 10px; min-width: 0; }
+.thead { display: flex; align-items: center; gap: 10px; }
+.thead .topictitle { flex: 1; min-width: 0; }
+.tlog { overflow-y: auto; display: grid; gap: 8px; align-content: start; padding: 4px 2px; min-height: 0; }
+.turn { position: relative; display: grid; gap: 8px; }
+.turn .msg { max-width: 82%; }
+.turnmenu { position: absolute; top: -2px; right: 0; opacity: 0; transition: opacity .15s; z-index: 1; }
+.turn:hover .turnmenu, .turnmenu:focus-within { opacity: 1; }
+.turnmenu .link { color: var(--muted); font-size: 1.2rem; padding: 0 6px; text-decoration: none; }
+.turnmenu select { font-size: .8rem; padding: 3px 6px; }
+.daysep { display: flex; align-items: center; gap: 10px; color: var(--muted); font-size: .75rem; margin: 10px 0 2px; }
+.daysep::before, .daysep::after { content: ""; flex: 1; height: 1px; background: var(--line); }
+@media (max-width: 899px) { .tdetail { min-height: 60dvh; } }
+button.pill, a.pill { padding: 6px 14px; min-height: 0; height: auto; line-height: 1.2; font-size: .85rem; }
