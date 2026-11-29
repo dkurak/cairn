@@ -256,3 +256,4 @@ Still open:
 - 2026-11-28: Program page dashboard: "Where you stand" gauges (green/amber/red) and one tile per phase with its weeks as a Monday-Sunday grid (planned, done, missed, goal day); replaces the phase pills.
 - 2026-11-28: Opening a page scrolls to its top (`Shell`); moving between the weeks of one program keeps your place.
 - 2026-11-28: Coach pane can be widened (drag its left edge, arrows, double-click for wide/normal; remembered). New `/coach` page "Coach topics": Q&As filed by topic (migration 0012, `/api/organize`), search across topics and chats, read a topic like a chat, move a Q&A to another/new topic, rename/delete topics. Reached from "Topics" in the coach pane header.
+- 2026-11-28: Laptop menu: hover the three lines to peek at the menu (overlays the page, closes when the mouse leaves); click to pin it open as before.
