@@ -6,6 +6,7 @@ import { activePlan, checksFor, doneMap, itemWorkoutIds, primaryArea, sortedLog,
 import type { PlanProposal, ProgramProposal, ProgramWeeksProposal, Proposal, WorkoutProposal } from "@/lib/proposals";
 import { nudgeLine, programAhead, programHealth, programNudge, storedWeek } from "@/lib/programWeeks";
 import { digest, digestLine } from "@/lib/review";
+import { profileLine } from "@/lib/profile";
 import { activeProgram, needsNewWeek, programLine, programPosition } from "@/lib/programs";
 import { parseCriteria, parsePhases, parsePrefs, programChanges } from "@/lib/programInput";
 import { isGarminExercise, patchSteps, type GarminHint, type GarminStep } from "@/lib/garmin/steps";
@@ -71,6 +72,7 @@ Travel info: ${state.travel ? JSON.stringify(state.travel_info) : "not traveling
 Phase: ${state.phase}. Week ${state.week}. Done: ${JSON.stringify(doneMap(state))}.
 Up next: ${n.type === "item" || n.type === "calm" ? `${n.item.key} ${n.item.title}` : n.type === "empty" ? "no plan yet" : "week complete"}. Details: ${JSON.stringify(upNextWorkouts)}
 Recent log (newest first): ${JSON.stringify(recent)}
+${profileLine(profile, data.weights, todayISO())}
 Goals: ${profile.goals ? `"${profile.goals}" (set ${profile.goals_updated_at?.slice(0, 10) ?? "earlier"})` : "NOT SET YET - infer them from the log and ask them to confirm."}
 Goal programs (one active drives the weekly plan; the rest are a bank): ${data.programs.length ? "\n- " + data.programs.map((p) => programLine(p, data)).join("\n- ") : "none yet"}
 ${(() => {
@@ -316,6 +318,11 @@ const TOOLS: Anthropic.Tool[] = [
     input_schema: { type: "object", properties: { goals: { type: "string" } }, required: ["goals"] },
   },
   {
+    name: "log_weight",
+    description: "Record their body weight in pounds (today unless a date is given), and optionally update their target weight or interests. Use when they tell you their weight, a target, or what they enjoy.",
+    input_schema: { type: "object", properties: { weight_lb: { type: "number" }, date: { type: "string", description: "yyyy-mm-dd, default today" }, target_weight_lb: { type: "number" }, interests: { type: "string", description: "replaces their interests; keep what was there if still true" } } },
+  },
+  {
     name: "review_training",
     description: "Detailed training summary for the last N days (sessions with dates, focus split, tours and vert, pain, feel, pain-area checks, notes). Use for check-ins beyond what the summary shows.",
     input_schema: { type: "object", properties: { days: { type: "integer", minimum: 1, maximum: 180 } }, required: ["days"] },
@@ -531,6 +538,24 @@ export async function POST(req: Request) {
       case "set_goals": {
         await setGoals(sb, userId!, String(i.goals ?? ""));
         actions.push("Goals saved");
+        return { ok: true };
+      }
+      case "log_weight": {
+        const date = /^\d{4}-\d{2}-\d{2}$/.test(String(i.date ?? "")) ? String(i.date) : todayISO();
+        const w = Number(i.weight_lb);
+        if (w > 0 && w < 1000) {
+          const { error } = await sb.from("weight_log").upsert({ user_id: userId!, date, weight_lb: Math.round(w * 10) / 10 }, { onConflict: "user_id,date" });
+          if (error) return { ok: false, reason: "Weight tracking needs a database update (migration 0013)." };
+          actions.push(`Weight ${Math.round(w * 10) / 10} lb logged`);
+        }
+        const patch: Record<string, unknown> = {};
+        if (Number(i.target_weight_lb) > 0) patch.target_weight_lb = Number(i.target_weight_lb);
+        if (typeof i.interests === "string") patch.interests = i.interests.slice(0, 600);
+        if (Object.keys(patch).length) {
+          const { error } = await sb.from("profiles").update(patch).eq("id", userId!);
+          if (error) return { ok: false, reason: "Profile fields need a database update (migration 0013)." };
+          actions.push("Profile updated");
+        }
         return { ok: true };
       }
       case "review_training": {

@@ -44,8 +44,13 @@ export async function loadAll(sb: SupabaseClient, userId: string): Promise<AppDa
   // imported watch activities need migration 0010
   const activities = await sb.from("activities").select("id, date, name, seconds, log_entry_id").eq("user_id", userId).order("date", { ascending: false }).limit(5000);
   if (!goals.error && goals.data) Object.assign(profile.data as object, goals.data);
+  // the personal profile and weight history need migration 0013
+  const about = await sb.from("profiles").select("birth_date, height_in, target_weight_lb, interests").eq("id", userId).single();
+  if (!about.error && about.data) Object.assign(profile.data as object, about.data);
+  const weights = await sb.from("weight_log").select("id, date, weight_lb").eq("user_id", userId).order("date", { ascending: false }).limit(1000);
   return {
     profile: profile.data as AppData["profile"],
+    weights: (weights.error ? [] : (weights.data ?? []).map((w) => ({ ...w, weight_lb: Number(w.weight_lb) }))) as AppData["weights"],
     workouts: workoutRows ?? [],
     plans: (plans.data as AppData["plans"]).filter((p) => p.owner_id === userId),
     state: state.data as PlanState,

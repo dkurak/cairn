@@ -10,14 +10,16 @@ export async function GET(request: NextRequest) {
   const tokenHash = searchParams.get("token_hash");
   const type = searchParams.get("type") as EmailOtpType | null;
   const code = searchParams.get("code");
+  const nextParam = searchParams.get("next");
+  const dest = `${origin}${nextParam && nextParam.startsWith("/") && !nextParam.startsWith("//") ? nextParam : "/"}`;
   const sb = await createClient();
 
   if (tokenHash && type) {
     const { error } = await sb.auth.verifyOtp({ token_hash: tokenHash, type });
-    if (!error) return NextResponse.redirect(`${origin}/`);
+    if (!error) return NextResponse.redirect(dest);
   } else if (code) {
     const { error } = await sb.auth.exchangeCodeForSession(code);
-    if (!error) return NextResponse.redirect(`${origin}/`);
+    if (!error) return NextResponse.redirect(dest);
   }
   return NextResponse.redirect(`${origin}/login?error=link`);
 }
