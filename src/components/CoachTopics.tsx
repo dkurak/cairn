@@ -1,9 +1,10 @@
 "use client";
 // Coach topics: the chat is a stream of thought; this page is the same Q&A filed by topic. Search it, read a topic like
 // a chat, move a Q&A to another topic, and let the coach organize what hasn't been filed yet.
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useApp } from "./AppProvider";
 import { Rich } from "./Chat";
+import ProposalCard from "./ProposalCard";
 import { ConfirmButton, PageHeader, SectionCard } from "./ui";
 import type { CoachRow, CoachTopic } from "@/lib/types";
 
@@ -20,7 +21,7 @@ function turnsOf(rows: Row[]): Row[][] {
 const when = (iso: string) => new Date(iso).toLocaleDateString(undefined, { month: "short", day: "numeric" });
 
 export default function CoachTopics() {
-  const { sb, uid, setCoachOpen } = useApp();
+  const { sb, uid, data, saveProposal, setCoachOpen } = useApp();
   const [topics, setTopics] = useState<CoachTopic[] | null>(null);
   const [counts, setCounts] = useState<Record<string, number>>({});
   const [sel, setSel] = useState<string | null>(null);
@@ -30,6 +31,11 @@ export default function CoachTopics() {
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState("");
   const [ready, setReady] = useState(true);
+  const [text, setText] = useState("");
+  const [sending, setSending] = useState(false);
+  const [menuFor, setMenuFor] = useState<string | null>(null);
+  const logRef = useRef<HTMLDivElement>(null);
+  useEffect(() => { logRef.current?.scrollTo({ top: logRef.current.scrollHeight }); }, [rows, sending, sel]);
 
   const loadTopics = useCallback(async () => {
     const [t, m] = await Promise.all([
@@ -107,16 +113,39 @@ export default function CoachTopics() {
     setSel(null); await loadTopics();
   }
 
+  /** keep talking inside the open topic: the coach sees this topic's earlier Q&As */
+  async function send() {
+    const t = text.trim();
+    if (!t || sending || !sel || sel === NONE) return;
+    setText(""); setSending(true); setMsg("");
+    const topic = sel;
+    setRows((r) => [...r, { id: `tmp${Date.now()}`, role: "user", content: t, proposal: null, proposal_status: null, created_at: new Date().toISOString(), topic_id: topic }]);
+    try {
+      const res = await fetch("/api/chat", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ text: t, topic_id: topic }) });
+      const j = await res.json().catch(() => null);
+      if (!res.ok || !j) throw new Error(j?.error ?? "The coach didn't answer. Try again.");
+      const got = (j.rows as CoachRow[]).map((r) => ({ ...r, topic_id: topic }));
+      setRows((r) => [...r, ...got]);
+      if (got.some((r) => r.role === "act")) window.dispatchEvent(new Event("cairn:reload"));
+      void loadTopics();
+    } catch (e) { setMsg(e instanceof Error ? e.message : "Couldn't reach the coach."); }
+    finally { setSending(false); }
+  }
+  async function setStatus(id: string, status: "saved" | "discarded") {
+    setRows((r) => r.map((x) => (x.id === id ? { ...x, proposal_status: status } : x)));
+    await sb.from("coach_messages").update({ proposal_status: status }).eq("id", id);
+  }
+
   const current = sel && sel !== NONE ? topics?.find((t) => t.id === sel) : null;
   const unfiled = counts[NONE] ?? 0;
 
   return (
-    <div className="page">
+    <div className="page wide">
       <PageHeader title="Coach topics">
-        <button onClick={() => { window.dispatchEvent(new Event("cairn:newchat")); setCoachOpen(true); }}>+ New chat</button>
-        <button className="primary" disabled={busy || !ready} onClick={organize}>{busy ? "Organizing…" : unfiled ? `Organize ${unfiled} new` : "Organize"}</button>
+        <button className="pill" onClick={() => { window.dispatchEvent(new Event("cairn:newchat")); setCoachOpen(true); }}>+ New chat</button>
+        <button className="pill primary" disabled={busy || !ready} onClick={organize}>{busy ? "Organizing…" : unfiled ? `Organize ${unfiled} new` : "Organize"}</button>
       </PageHeader>
-      <p className="note m0">Chat however you like. The coach files your Q&As into topics here, and you can move any of them.{msg ? <> <strong>{msg}</strong></> : null}</p>
+      <p className="note m0">Chat however you like. The coach files it into topics here, and you can keep talking in any of them.{msg ? <> <strong>{msg}</strong></> : null}</p>
       {!ready && <SectionCard><span className="empty">Topics need a database update (migration 0012) first.</span></SectionCard>}
       <input className="topicsearch" type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search topics and everything you've asked" aria-label="Search coach topics" />
 
@@ -148,25 +177,48 @@ export default function CoachTopics() {
           {topics && !topics.length && ready && <span className="empty">No topics yet. Tap Organize and the coach will file your chats.</span>}
         </div>
 
-        <div className="tdetail stack">
+        <div className="tdetail">
           {sel ? (
             <>
-              <div className="row between">
+              <div className="thead">
                 <button className="link backlink" onClick={() => setSel(null)}>‹ Topics</button>
+                {current ? <input key={current.id} className="topictitle" defaultValue={current.title} onBlur={(e) => e.target.value !== current.title && void rename(current.id, e.target.value)} aria-label="Topic title" /> : <h2 className="m0">Not organized yet</h2>}
                 {current && <ConfirmButton ariaLabel={`Delete topic ${current.title}`} confirmLabel="Delete topic?" onConfirm={() => remove(current.id)}>✕</ConfirmButton>}
               </div>
-              {current ? <input key={current.id} className="topictitle" defaultValue={current.title} onBlur={(e) => e.target.value !== current.title && void rename(current.id, e.target.value)} aria-label="Topic title" /> : <h2 className="m0">Not organized yet</h2>}
               {current?.summary && <span className="note">{current.summary}</span>}
-              {turnsOf(rows).map((t) => (
-                <div key={t[0].id} className="qa">
-                  <div className="qameta"><span className="meta">{when(t[0].created_at)}</span><MoveTo topics={topics ?? []} from={sel === NONE ? null : sel} onMove={(to, nt) => move(t.map((r) => r.id), to, nt)} /></div>
-                  {t.map((m) => m.proposal ? <div key={m.id} className="msg act">{m.proposal.type.replace("_", " ")} card ({m.proposal_status ?? "open"})</div>
-                    : <div key={m.id} className={`msg ${m.role === "user" ? "me" : m.role === "act" ? "act" : "ai"}`}>{m.role === "assistant" ? <Rich text={m.content} /> : m.content}</div>)}
-                </div>
-              ))}
-              {!rows.length && <span className="empty">Nothing here.</span>}
+              <div className="tlog" ref={logRef} aria-live="polite">
+                {turnsOf(rows).map((t, ti, all) => {
+                  const day = new Date(t[0].created_at).toDateString();
+                  const newDay = ti === 0 || new Date(all[ti - 1][0].created_at).toDateString() !== day;
+                  return (
+                    <Fragment key={t[0].id}>
+                      {newDay && <div className="daysep" role="separator"><span>{new Date(t[0].created_at).toLocaleDateString(undefined, { weekday: "long", month: "short", day: "numeric" })}</span></div>}
+                      <div className="turn">
+                        {true ? (
+                          <span className="turnmenu">
+                            {menuFor === t[0].id
+                              ? <MoveTo topics={topics ?? []} from={sel === NONE ? null : sel} onMove={(to, nt) => { setMenuFor(null); void move(t.map((r) => r.id), to, nt); }} />
+                              : <button className="link" aria-label="Wrong topic? Move this" title="Move to another topic" onClick={() => setMenuFor(t[0].id)}>⋯</button>}
+                          </span>
+                        ) : null}
+                        {t.map((m) => m.proposal
+                          ? <ProposalCard key={`${m.id}:${m.proposal_status}`} proposal={m.proposal} data={data} status={m.proposal_status} onSave={saveProposal} onStatus={(st) => void setStatus(m.id, st)} />
+                          : <div key={m.id} className={`msg ${m.role === "user" ? "me" : m.role === "act" ? "act" : "ai"}`}>{m.role === "assistant" ? <Rich text={m.content} /> : m.content}</div>)}
+                      </div>
+                    </Fragment>
+                  );
+                })}
+                {!rows.length && <span className="empty">Nothing here yet. Say something below to start this topic.</span>}
+                {sending && <div className="msg ai thinking" role="status"><span className="dots" aria-hidden="true"><i /><i /><i /></span><span>Thinking</span></div>}
+              </div>
+              {sel !== NONE && (
+                <form className="chat-form" onSubmit={(e) => { e.preventDefault(); void send(); }}>
+                  <input value={text} onChange={(e) => setText(e.target.value)} autoComplete="off" placeholder={`Continue in "${current?.title ?? "this topic"}"…`} aria-label="Message the coach in this topic" />
+                  <button type="submit" disabled={sending}>Send</button>
+                </form>
+              )}
             </>
-          ) : ready ? <span className="empty hide-narrow">Pick a topic to read its Q&amp;As.</span> : null}
+          ) : ready ? <span className="empty hide-narrow">Pick a topic to read it and keep the conversation going.</span> : null}
         </div>
       </div>
     </div>
