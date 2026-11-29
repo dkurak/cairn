@@ -16,11 +16,11 @@ export default function Welcome() {
         <h1>Every session adds a stone.</h1>
         <p>Cairn is a workout log and coach for people who train to do something outside - ski, surf, ride, run, climb. Look back and see the route; look ahead and know what's next.</p>
         <div className="row">
-          <Link href="/login?mode=signup" className="pill primary big">Create a free account</Link>
+          <Link href="/login?mode=signup" className="pill primary big">Create an account</Link>
           <Link href="/browse" className="pill big">Browse workouts</Link>
           <Link href="/find" className="pill big">Find me a workout</Link>
         </div>
-        <span className="note">No account needed to look around. You'll need one to build a plan, log pain or save anything.</span>
+        <span className="note">No account needed to look around. Plans, pain tracking and the coach need one, and accounts are coming soon.</span>
       </section>
       <section className="points">
         {POINTS.map((p) => (

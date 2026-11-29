@@ -7,6 +7,9 @@ import { createClient } from "@/lib/supabase/client";
 const PROVIDERS = (process.env.NEXT_PUBLIC_AUTH_PROVIDERS ?? "").split(",").map((x) => x.trim()).filter(Boolean) as ("google" | "apple")[];
 const LABEL = { google: "Continue with Google", apple: "Continue with Apple" } as const;
 
+// Sign-ups stay closed until NEXT_PUBLIC_SIGNUPS_OPEN=1 (also switch "Allow new users to sign up" on in Supabase, or the API still accepts them).
+const SIGNUPS_OPEN = process.env.NEXT_PUBLIC_SIGNUPS_OPEN === "1";
+
 const safeNext = (n: string | null) => (n && n.startsWith("/") && !n.startsWith("//") ? n : "/");
 
 export default function Login() {
@@ -62,7 +65,15 @@ export default function Login() {
   return (
     <main className="login">
       <Link href="/welcome" className="loginbrand"><h1>Cairn</h1></Link>
-      {state === "sent" ? (
+      {mode === "signup" && !SIGNUPS_OPEN ? (
+        <div className="card stack">
+          <h2 className="m0">Coming soon</h2>
+          <p className="m0">Cairn is being used by a small group while it gets built. Accounts for everyone are on the way.</p>
+          <p className="m0 note">In the meantime you can look around: browse the workouts, or answer three questions and we'll suggest one.</p>
+          <div className="row"><Link href="/browse" className="pill primary">Browse workouts</Link><Link href="/find" className="pill">Find a workout</Link></div>
+          <button type="button" className="link" onClick={() => go("signin")}>Already have an account? Sign in</button>
+        </div>
+      ) : state === "sent" ? (
         <div className="banner good">
           <strong>Check your email</strong>
           <span>{mode === "signup" ? "Tap the link to confirm your account and you're in." : mode === "reset" ? "Tap the link, then set a new password on your Profile page." : "Tap the link to sign in."}</span>
