@@ -257,3 +257,4 @@ Still open:
 - 2026-11-28: Opening a page scrolls to its top (`Shell`); moving between the weeks of one program keeps your place.
 - 2026-11-28: Coach pane can be widened (drag its left edge, arrows, double-click for wide/normal; remembered). New `/coach` page "Coach topics": Q&As filed by topic (migration 0012, `/api/organize`), search across topics and chats, read a topic like a chat, move a Q&A to another/new topic, rename/delete topics. Reached from "Topics" in the coach pane header.
 - 2026-11-28: Laptop menu: hover the three lines to peek at the menu (overlays the page, closes when the mouse leaves); click to pin it open as before.
+- 2026-11-28: Coach pane header is just "Coach" + a close button; the toolbar under it is + New chat / Past chats / Topics (pills). On laptop the cairn logo is the menu button (hover to peek, click to pin) instead of three lines.

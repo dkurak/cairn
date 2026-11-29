@@ -1,4 +1,5 @@
 "use client";
+import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { useApp } from "./AppProvider";
 import { defaultWorkoutName } from "@/lib/rules";
@@ -28,7 +29,7 @@ const STARTERS: { label: string; text: string; send: boolean }[] = [
 ];
 
 export default function Chat() {
-  const { data, sb, uid, outbox, clearOutbox, saveProposal, coachOpen } = useApp();
+  const { data, sb, uid, outbox, clearOutbox, saveProposal, coachOpen, setCoachOpen } = useApp();
   const [rows, setRows] = useState<CoachRow[]>([]);
   const [loaded, setLoaded] = useState(false);
   const [text, setText] = useState("");
@@ -207,9 +208,10 @@ export default function Chat() {
 
   return (
     <div className="chat-page">
-      <div className="chat-bar">
-        <button type="button" onClick={newChat} disabled={busy || (!rows.length && !threadId)}>+ New chat</button>
-        {threads && threads.length > 0 && <button type="button" className="link" onClick={() => setShowThreads((v) => !v)} aria-expanded={showThreads}>{showThreads ? "Hide chats" : `Past chats (${threads.length})`}</button>}
+      <div className="chat-bar" role="toolbar" aria-label="Chats">
+        <button type="button" className="pill primary" onClick={newChat} disabled={busy || (!rows.length && !threadId)}>+ New chat</button>
+        {threads && threads.length > 0 && <button type="button" className="pill" onClick={() => setShowThreads((v) => !v)} aria-expanded={showThreads}>{showThreads ? "Hide chats" : `Past chats · ${threads.length}`}</button>}
+        <Link href="/coach" className="pill" onClick={() => setCoachOpen(false)}>Topics</Link>
       </div>
       {showThreads && threads && (
         <ul className="threads" aria-label="Past chats">

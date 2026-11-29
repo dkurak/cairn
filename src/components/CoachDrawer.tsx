@@ -1,5 +1,4 @@
 "use client";
-import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { useApp } from "./AppProvider";
 import Chat from "./Chat";
@@ -32,8 +31,8 @@ export default function CoachDrawer() {
         onDoubleClick={() => apply(w > DEF + 40 ? DEF : 720)}
         onKeyDown={(e) => { if (e.key === "ArrowLeft") { e.preventDefault(); apply(w + 30); } else if (e.key === "ArrowRight") { e.preventDefault(); apply(w - 30); } }} />
       <div className="drawer-head">
-        <h2>Cairn coach</h2>
-        <span className="row nowrap gap-6"><Link href="/coach" className="link" onClick={() => setCoachOpen(false)}>Topics</Link><button className="link" onClick={() => setCoachOpen(false)} aria-label="Close coach">Close</button></span>
+        <h2>Coach</h2>
+        <button className="iconbtn" onClick={() => setCoachOpen(false)} aria-label="Close coach" title="Close">✕</button>
       </div>
       <Chat />
     </aside>
