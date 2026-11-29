@@ -28,6 +28,11 @@ export default function Shell({ children }: { children: React.ReactNode }) {
   const { data, sb, run, openTravel, status, coachOpen, setCoachOpen } = useApp();
   const { state, profile } = data;
   const [menu, setMenu] = useState(false);
+  // hover the three lines to peek at the menu (overlays the page); click to pin it open (pushes the page)
+  const [peek, setPeek] = useState(false);
+  const peekTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const hoverOn = () => { if (!window.matchMedia("(hover: hover) and (min-width: 900px)").matches) return; if (peekTimer.current) clearTimeout(peekTimer.current); setPeek(true); };
+  const hoverOff = () => { if (peekTimer.current) clearTimeout(peekTimer.current); peekTimer.current = setTimeout(() => setPeek(false), 300); };
   // a new page opens at its top (the browser kept the old scroll position). Moving between the weeks of one program keeps your place.
   const lastPage = useRef<string | null>(null);
   useEffect(() => {
@@ -58,7 +63,7 @@ export default function Shell({ children }: { children: React.ReactNode }) {
     <div className={`shell-body${coachOpen ? " coach-open" : ""}${menu ? " menu-open" : ""}`}>
       <header className="topbar">
         <div className="brandrow">
-          <button className="hamburger" aria-label={menu ? "Close menu" : "Open menu"} aria-expanded={menu} onClick={() => toggleMenu(!menu)}>
+          <button className="hamburger" aria-label={menu ? "Close menu" : "Open menu"} aria-expanded={menu} onMouseEnter={hoverOn} onMouseLeave={hoverOff} onClick={() => { setPeek(false); toggleMenu(!menu); }}>
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16" /></svg>
           </button>
           <span className="brand">Cairn</span>
@@ -86,7 +91,7 @@ export default function Shell({ children }: { children: React.ReactNode }) {
       </nav>
 
       {/* laptop: slide-out menu */}
-      <aside className={`navdrawer${menu ? " open" : ""}`} aria-label="Menu" aria-hidden={!menu} inert={!menu}>
+      <aside className={`navdrawer${menu || peek ? " open" : ""}${peek && !menu ? " peek" : ""}`} aria-label="Menu" aria-hidden={!menu && !peek} inert={!menu && !peek} onMouseEnter={hoverOn} onMouseLeave={hoverOff} onClick={() => setPeek(false)}>
         <nav className="dnav" aria-label="Main menu">
           {TABS.map((t) => t.key === "coach" ? coachBtn("dnavbtn") : (
             <Link key={t.key} href={t.href} aria-current={active(t.href) ? "page" : undefined}>

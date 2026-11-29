@@ -640,3 +640,5 @@ details.more { display: grid; gap: 8px; }
 @media (min-width: 900px) { .drawer-grip { display: block; } .coach-drawer { grid-template-rows: auto 1fr; } }
 
 .coach-dragging .shell-body { transition: none !important; user-select: none; }
+
+@media (min-width: 900px) { .navdrawer.peek { box-shadow: 8px 0 24px rgba(10, 20, 25, .15); } }
