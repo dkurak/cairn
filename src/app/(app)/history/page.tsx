@@ -43,10 +43,6 @@ export default function History() {
         {RANGES.map((r) => <button key={r.key} aria-pressed={range === r.key} onClick={() => setRange(r.key)}>{r.label}</button>)}
       </div>
 
-      {st.win.clamped && (
-        <p className="note m0">Tracking started {md(st.win.start)}, so that&apos;s where this view begins. It fills out as you keep logging.</p>
-      )}
-
       {!hasData && (
         <SectionCard>
           <span className="empty">Nothing in this range yet. Log a session or a check-in and it will show up here.</span>
