@@ -12,9 +12,9 @@ export function WeekStatusTag({ status }: { status: WeekStatus | null }) {
   );
 }
 
-/** Where a week's plan comes from: a draft, the copy that was followed, or the plan you're following right now. */
+/** Where a week's plan comes from: planned ahead, the copy that was followed, or the plan you're following right now. */
 export function WeekSourceTag({ plan }: { plan: WeekPlan }) {
-  if (plan.source === "draft") return <Tag tone="accent">Draft</Tag>;
+  if (plan.source === "draft") return <Tag tone="accent">Planned</Tag>;
   if (plan.source === "current") return <Tag>Current plan</Tag>;
   if (plan.source === "live") return <Tag>As planned</Tag>;
   return null;

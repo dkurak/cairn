@@ -2,6 +2,7 @@
 import assert from "node:assert/strict";
 import { canResumeTravel, creditUpNext, restartTravelSet, setTravel } from "../src/lib/actions.ts";
 import { todayISO, addDays, upNext } from "../src/lib/rules.ts";
+import { weekToStart } from "../src/lib/programWeeks.ts";
 
 // a fake Supabase that applies plan_state updates to an object
 function fakeDb(state: any) {
@@ -60,5 +61,27 @@ await test("logging what's up next counts, however it's logged", async () => {
   assert.equal(db.state.travel_done.k0, today);
   assert.equal(await creditUpNext(db, data({ ...db.state }), ["EZ2 Light Full Body"], today), null); // not what's up next
   assert.equal(Object.keys(db.state.travel_done).length, 1);
+});
+// a program started Mon Nov 23, so Mon Nov 30 is week 2; week 2 was planned ahead
+const prog = { id: "p", user_id: "u", title: "Cat skiing", goal: "", kind: "event", target_date: "2027-01-31", start_date: "2026-11-23", weeks: null, days_per_week: 5, status: "active", phases: [{ name: "Base", weeks: 4, focus: "" }, { name: "Build", weeks: 6, focus: "" }], preferences: {}, notes: "", criteria: [], resumes_id: null, completed_at: null, outcome: "", created_at: "", updated_at: "" };
+const wk = (week: number, status: string) => ({ id: "w" + week, program_id: "p", week, plan_kind: "home", items: [{ key: "a", day: "Mon", title: "STR1", workout_ids: [], kind: "workout", note: "" }], status, created_at: "", updated_at: "2026-11-28T00:00:00Z" });
+const pdata = (over: any = {}): any => ({
+  programs: [prog], weekPlansReady: true, programWeeks: [wk(1, "live"), wk(2, "draft")],
+  plans: [{ id: "hp", owner_id: "u", name: "My week", kind: "home", items: [], program_id: "p", program_week: 1 }],
+  state: { travel: false, travel_info: {} }, ...over,
+});
+await test("a planned week starts by itself when it arrives", () => {
+  assert.deepEqual(weekToStart(pdata(), "2026-11-29"), null); // still week 1
+  assert.equal(weekToStart(pdata(), "2026-11-30")?.week, 2);
+});
+await test("...but not again once it's the plan, or once it's live", () => {
+  assert.equal(weekToStart(pdata({ plans: [{ id: "hp", owner_id: "u", name: "", kind: "home", items: [], program_id: "p", program_week: 2 }] }), "2026-11-30"), null);
+  assert.equal(weekToStart(pdata({ programWeeks: [wk(1, "live"), wk(2, "live")] }), "2026-11-30"), null);
+  assert.equal(weekToStart(pdata({ programWeeks: [wk(1, "live")] }), "2026-11-30"), null); // nothing planned: coach builds it
+});
+await test("while traveling it waits for the return date", () => {
+  assert.equal(weekToStart(pdata({ state: { travel: true, travel_info: {} } }), "2026-11-30"), null);
+  assert.equal(weekToStart(pdata({ state: { travel: true, travel_info: { returns: "2026-12-02" } } }), "2026-12-01"), null);
+  assert.equal(weekToStart(pdata({ state: { travel: true, travel_info: { returns: "2026-12-02" } } }), "2026-12-02")?.week, 2);
 });
 console.log(`${n} passed`);

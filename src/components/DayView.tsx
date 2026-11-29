@@ -292,8 +292,7 @@ export default function DayView({ date }: { date: string }) {
             <section className="card next quiet">
               {plannedItem ? (
                 <>
-                  <div className="label muted">{weekRowAt(date)?.draft ? "Draft" : "Planned"} · {plannedItem.day}</div>
-                  {weekRowAt(date)?.draft && <div className="note">A draft for program week {prog ? programPosition(prog, date).week : ""} - it becomes the plan when you use it.</div>}
+                  <div className="label muted">Planned · {plannedItem.day}</div>
                   <div className="title">{plannedItem.title}</div>
                   <div className="note">{plannedItem.note}</div>
                   <div className="row"><button className="primary" disabled>Done - log it</button><button disabled>Skip</button></div>
