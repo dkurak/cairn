@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from "react";
 import { useApp } from "./AppProvider";
 import { setTravel } from "@/lib/actions";
 import { optTravel } from "@/lib/optimistic";
+import PullToRefresh from "./PullToRefresh";
 
 const ICONS: Record<string, React.ReactNode> = {
   today: <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4" /><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6 7 7M17 17l1.4 1.4M5.6 18.4 7 17M17 7l1.4-1.4" /></svg>,
@@ -61,6 +62,7 @@ export default function Shell({ children }: { children: React.ReactNode }) {
 
   return (
     <div className={`shell-body${coachOpen ? " coach-open" : ""}${menu ? " menu-open" : ""}`}>
+      <PullToRefresh />
       <header className="topbar">
         <div className="brandrow">
           <button className="hamburger" aria-label={menu ? "Close menu" : "Open menu"} aria-expanded={menu} onMouseEnter={hoverOn} onMouseLeave={hoverOff} onClick={() => { setPeek(false); toggleMenu(!menu); }}>

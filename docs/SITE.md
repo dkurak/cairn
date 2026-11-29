@@ -49,6 +49,7 @@ flowchart TD
 | Top bar | `Shell.tsx` | menu button (laptop only), "Cairn", At home / Traveling switch, avatar to `/account` |
 | Bottom tabs (phone) | `Shell.tsx` | Today, Coach (opens the pane), Body, Plan, History, Library |
 | Slide-out menu (laptop) | `Shell.tsx` | pushes the page right, stays open while navigating, remembered in `localStorage` (`cairn.menu`) |
+| Pull to refresh | `PullToRefresh.tsx` (in `Shell`) | home-screen app only (Safari has its own): pull down from the top, spinner, release to reload the page (new data + new version); ignored in the coach pane, sheets, the day strip and inputs |
 | Coach pane | `CoachDrawer.tsx` + `Chat.tsx` | right side, pushes the page left; stays mounted so the chat keeps its state; Esc closes |
 | Log sheet | `LogSheet.tsx` (opened by `openLog`) | workout(s), date, vert, pain, feel, notes; also used for rest days and back-dated entries |
 | Travel sheet | `TravelSheet.tsx` (opened by `openTravel`) | gear (gym / bodyweight), jogging, return date; sends the answers to the coach |
@@ -197,6 +198,7 @@ Still open:
 - 2026-11-28: Day strip fits the screen (no sideways scroll) and swiping it left/right changes week, same as the arrows.
 - 2026-11-28: Day strip and future days show the drafted weeks' plan for later program weeks (by weekday), not just the rest of the live plan.
 - 2026-11-28: Future days show drafted weeks in travel mode too (they were hidden while traveling).
+- 2026-11-29: Day header link is just "Today" and the day reads "Mon, Nov 30", so the header stays on one line. Pull to refresh with a spinner in the home-screen app (`PullToRefresh`).
 - 2026-11-29: Taper before Monday/Tuesday events: training ends the Sunday before (`trainingEnd` in `lib/programs.ts`), so the last program week is the taper and the event days show as "Event week" (taper holds, nothing to plan, over only once the date has passed). The coach gets a week-by-week calendar for the active event program. Planned weeks past the new end trigger a "Line the plan up with your event" re-plan suggestion.
 - 2026-11-29: No more drafts in the UI: weeks planned ahead say "Planned" and start by themselves when their week arrives (after the return date if traveling). "Use the draft" banner/buttons removed; "Redraft"/"Draft this week" are now "Rework"/"Plan this week". The coach calls them planned weeks.
 - 2026-11-29: Day strip centres on the selected day again (3 days either side), so tomorrow is always one tap away; the heading is the day ("Today" / "Monday, Nov 30") and the arrows move a day. Replaces the fixed Monday-Sunday strip and week heading from 2026-11-28.
