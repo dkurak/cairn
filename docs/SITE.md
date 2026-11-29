@@ -64,7 +64,7 @@ Same layout for past, today and future; only the contents change. Future days gr
 | Tile | Component | Shown |
 |---|---|---|
 | Header: ‹ day ›, Back to today, Ask coach | `DayView` | always |
-| Day strip (7 tiles; rest = dashed grey, tour = accent, selected = filled) | `DayView` | always |
+| Day strip (7 tiles centred on the selected day; rest = dashed grey, tour = accent, selected = filled) | `DayView` | always |
 | Up next (calm-down / plan item / no plan / week done) | `DayView` | today |
 | Done card (what was logged, rundown) | `DayView` | past days |
 | Planned card (disabled Done / Skip, rundown) | `DayView` | future days |
@@ -197,6 +197,8 @@ Still open:
 - 2026-11-28: Day strip fits the screen (no sideways scroll) and swiping it left/right changes week, same as the arrows.
 - 2026-11-28: Day strip and future days show the drafted weeks' plan for later program weeks (by weekday), not just the rest of the live plan.
 - 2026-11-28: Future days show drafted weeks in travel mode too (they were hidden while traveling).
+- 2026-11-29: Day strip centres on the selected day again (3 days either side), so tomorrow is always one tap away; the heading is the day ("Today" / "Monday, Nov 30") and the arrows move a day. Replaces the fixed Monday-Sunday strip and week heading from 2026-11-28.
+- 2026-11-29: While traveling, future days show the travel set until the trip's return date; later program weeks (drafted or live) take over from that date. No return date = still traveling, travel set carries on. Days from a drafted week say "Draft", not "Planned".
 - 2026-11-28: Goal day: the day an active/paused event program aims at (`target_date`) gets a "★ Goal day" tile (title, goal, days to go, plan with the coach) on its day page and a gold-edged "★ Goal" tile in the strip.
 - 2026-11-28: Program page dashboard: "Where you stand" gauges (green/amber/red) and one tile per phase with its weeks as a Monday-Sunday grid (planned, done, missed, goal day); replaces the phase pills.
 - 2026-11-28: Opening a page scrolls to its top (`Shell`); moving between the weeks of one program keeps your place.
