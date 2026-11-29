@@ -52,20 +52,29 @@ export default function DayView({ date }: { date: string }) {
   const doneWorkouts = workoutsOf(todayEntries);
   const doneToday = todayEntries.length > 0;
   const upcoming = doneToday && next.type === "item" ? [next.item, ...projected] : projected;
-  /** a day in a later program week that has a plan drafted: that week's day (by its weekday label, else its place in the week) */
-  const draftedAt = (d: string) => {
-    if (!prog || d <= today) return undefined; // drafts count even in travel mode: they're the program's intent for those weeks
+  /**
+   * A day in a later program week that has a plan written ahead: that week's day (by its weekday label, else its place
+   * in the week). While traveling, the travel set holds until the return date; later weeks take over from that day
+   * (no return date = still traveling, so the travel set carries on until you switch to At home).
+   */
+  const back = state.travel ? state.travel_info?.returns : undefined;
+  const weekRowAt = (d: string) => {
+    if (!prog || d <= today) return undefined;
+    if (state.travel && (!back || d < back)) return undefined;
     const pos = programPosition(prog, today);
     for (let w = pos.week + 1; w <= pos.week + 12; w++) {
       const r = weekRange(prog, w);
       if (!r || d < r.start) return undefined;
       if (d > r.end) continue;
-      const items = storedWeek(data, prog.id, w)?.items ?? [];
+      const row = storedWeek(data, prog.id, w);
+      const items = row?.items ?? [];
       const dow = dowName(d);
-      return items.find((i) => i.day.trim().slice(0, 3).toLowerCase() === dow) ?? items[Math.round((+parse(d) - +parse(r.start)) / 86400000)];
+      const item = items.find((i) => i.day.trim().slice(0, 3).toLowerCase() === dow) ?? items[Math.round((+parse(d) - +parse(r.start)) / 86400000)];
+      return item ? { item, draft: (row?.status ?? "live") === "draft" } : undefined;
     }
     return undefined;
   };
+  const draftedAt = (d: string) => weekRowAt(d)?.item;
   const plannedAt = (d: string) => draftedAt(d) ?? upcoming[offsetOf(d) - 1];
   const plannedItem = isFuture ? plannedAt(date) : undefined;
   const dayEntries = entriesOn(date);
@@ -286,7 +295,8 @@ export default function DayView({ date }: { date: string }) {
             <section className="card next quiet">
               {plannedItem ? (
                 <>
-                  <div className="label muted">Planned · {plannedItem.day}</div>
+                  <div className="label muted">{weekRowAt(date)?.draft ? "Draft" : "Planned"} · {plannedItem.day}</div>
+                  {weekRowAt(date)?.draft && <div className="note">A draft for program week {prog ? programPosition(prog, date).week : ""} - it becomes the plan when you use it.</div>}
                   <div className="title">{plannedItem.title}</div>
                   <div className="note">{plannedItem.note}</div>
                   <div className="row"><button className="primary" disabled>Done - log it</button><button disabled>Skip</button></div>
