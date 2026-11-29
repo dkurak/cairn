@@ -2,7 +2,7 @@
 //   npx tsx scripts/ops/supabase-auth.mts show
 //   npx tsx scripts/ops/supabase-auth.mts signups on|off      "Allow new users to sign up"
 //   npx tsx scripts/ops/supabase-auth.mts confirm on|off      require email confirmation (off = sign-up logs you straight in)
-//   npx tsx scripts/ops/supabase-auth.mts urls <site-url>     site URL + redirect list (site, /**, localhost)
+//   npx tsx scripts/ops/supabase-auth.mts urls <site-url>     set the site URL and ADD its redirects (site, /**) and localhost; existing redirects are kept
 import { projectRef, supabaseApi } from "./env.mts";
 
 const [cmd, arg] = process.argv.slice(2);
@@ -18,5 +18,7 @@ if (cmd === "show") {
 else if (cmd === "confirm" && (arg === "on" || arg === "off")) await patch({ mailer_autoconfirm: arg === "off" });
 else if (cmd === "urls" && arg) {
   const site = arg.replace(/\/$/, "");
-  await patch({ site_url: site, uri_allow_list: [site, `${site}/**`, "http://localhost:3000/**"].join(",") });
+  const have = String((await get()).uri_allow_list ?? "").split(",").map((x) => x.trim()).filter(Boolean);
+  const list = [...new Set([...have, site, `${site}/**`, "http://localhost:3000/**"])];
+  await patch({ site_url: site, uri_allow_list: list.join(",") });
 } else console.log("Usage: show | signups on|off | confirm on|off | urls <site-url>");
