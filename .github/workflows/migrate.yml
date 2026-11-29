@@ -1,0 +1,20 @@
+name: Apply database migrations
+# When a migration lands on main, apply it to Supabase automatically (only files not run before).
+# One-time setup: gh secret set SUPABASE_ACCESS_TOKEN   (and run scripts/ops/migrate.mts --baseline 0013 locally once)
+on:
+  push:
+    branches: [main]
+    paths: ["supabase/migrations/**"]
+  workflow_dispatch:
+jobs:
+  migrate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: npm ci
+      - run: npx tsx scripts/ops/migrate.mts --apply
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+          NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL }}

@@ -131,6 +131,9 @@ Sign in / Create account (first name, email, password >= 8), "Continue with Goog
 ### Profile `/account`
 **About you** (name, birthday with age, height, what you like to do, goals), **Weight** (latest, target, distance to target, a line over time, log a weight for any date, recent entries), **Sign-in and security** (email and providers, sign out, set/change password). The coach reads all of it (`lib/profile.ts` `profileLine`) and can log a weight or update the target/interests (`log_weight`).
 
+### Ops from the terminal (`scripts/ops/`)
+Instead of the Supabase and Vercel dashboards. Tokens live in `.env.local` (git-ignored): `SUPABASE_ACCESS_TOKEN`, `VERCEL_TOKEN`, `VERCEL_PROJECT` (+ `VERCEL_TEAM_ID` for a team). `npm run ops:migrate` applies pending `supabase/migrations/*.sql` (dry run by default, `-- --apply`; remembers them in `public.cairn_migrations`; one-time `-- --baseline 0013` for what was run by hand); `.github/workflows/migrate.yml` does the same when a migration reaches `main`. `npm run ops:auth -- show | signups on|off | confirm on|off | urls <site>` changes Supabase Auth settings. `npm run ops:vercel -- list | set KEY VALUE | remove KEY` manages env vars (NEXT_PUBLIC_* need a redeploy: push to main).
+
 ### Program planning rules
 - **Drafts never touch the live plan.** The coach plans later weeks only (after the current one) as `draft` rows; a draft becomes the plan when its week arrives ("Use the draft") or when the person adopts it early. Re-planning replaces drafts and bumps the revision; nothing is deleted.
 - **Program weeks run Monday to Sunday** (`mondayOf`, `weekRange` in `lib/programs.ts`). A program started mid-week has a short week 1 that ends Sunday; week 2 starts Monday. In a short week 1 only the plan days that fall in it (`itemsInWeek`, walking the plan's weekday labels) are shown and counted; the rest carry into next week. Logged sessions that aren't in the plan show as "not in the plan".
@@ -204,3 +207,4 @@ Still open:
 - 2026-11-29: The "Ask coach" header buttons never send anything: a whole question becomes a tappable pill in the coach pane (tap to ask), an unfinished sentence becomes the topic chip. Action buttons (Build this week, Use the draft...) still send.
 - 2026-11-29: Accounts for anyone: guest landing/browse/find, sign-up with password (Google/Apple buttons behind an env flag), password reset, `?next=`, profile page (birthday, height, interests, goals, weight over time), `log_weight` coach tool, migration 0013 (new signups start with an empty plan in the build phase).
 - 2026-11-29: Sign-ups closed behind a "Coming soon" card (`NEXT_PUBLIC_SIGNUPS_OPEN`); guest pages and sign-in stay.
+- 2026-11-29: Ops scripts (`scripts/ops/`): apply migrations, change Supabase Auth settings and Vercel env vars from the terminal; migrate workflow on merge to main.
