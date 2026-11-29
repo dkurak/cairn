@@ -14,7 +14,7 @@ import { LogShortcuts, PainChip as Chip, SectionCard } from "./ui";
 import { parseISO as parse, weekday as dow, shortDate as md } from "@/lib/format";
 import { deleteEntry, setPhase, skipUpNext, startNextWeek, updateEntry } from "@/lib/actions";
 import { firstTrackedDay } from "@/lib/stats";
-import { activeProgram, mondayOf, programPosition, weekRange } from "@/lib/programs";
+import { activeProgram, programPosition, weekRange } from "@/lib/programs";
 import { storedWeek } from "@/lib/programWeeks";
 import { activePlan, addDays, checksFor, defaultWorkoutName, greenLight, itemWorkoutIds, painClass, primaryArea, projectedItems, sortedLog, tours, upNext } from "@/lib/rules";
 import { optEntry, optEntryGone, optPhase } from "@/lib/optimistic";
@@ -106,8 +106,8 @@ export default function DayView({ date }: { date: string }) {
     if (!it) return "-";
     return it.cycle ? first(itemWorkoutIds(it, workouts, log).map(wById)[0]?.name ?? it.title) : first(it.title);
   };
-  // a fixed Monday-Sunday week: tapping a day moves the highlight, not the strip (it only changes when you cross into another week)
-  const window7 = [0, 1, 2, 3, 4, 5, 6].map((n) => addDays(mondayOf(date), n));
+  // the selected day sits in the middle, so the day before and after are always one tap away (even on a Sunday)
+  const window7 = [-3, -2, -1, 0, 1, 2, 3].map((n) => addDays(date, n));
   /** a day you trained: green. Rest days stay grey. */
   const trained = (d: string) => d <= today && entriesOn(d).some((e) => e.kind === "workout" || e.kind === "tour");
 
@@ -133,18 +133,15 @@ export default function DayView({ date }: { date: string }) {
   }
 
   const loggedWorkouts = workoutsOf(dayEntries);
-  const weekDays = [mondayOf(date), addDays(mondayOf(date), 6)];
-  const thisWeek = today >= weekDays[0] && today <= weekDays[1];
-  const weekLabel = thisWeek ? "This week" : `${md(weekDays[0])} - ${md(weekDays[1])}`;
   const head = isToday ? "Today" : parse(date).toLocaleDateString(undefined, { weekday: "long", month: "short", day: "numeric" });
 
   return (
     <div className="page">
       <div className="page-head">
         <div className="row gap-6">
-          <Link href={hrefFor(addDays(date, -7))} className="iconlink" aria-label="Previous week">‹</Link>
-          <h1 className="weektitle">{weekLabel}</h1>
-          <Link href={hrefFor(addDays(date, 7))} className="iconlink" aria-label="Next week">›</Link>
+          <Link href={hrefFor(addDays(date, -1))} className="iconlink" aria-label="Previous day">‹</Link>
+          <h1>{head}</h1>
+          <Link href={hrefFor(addDays(date, 1))} className="iconlink" aria-label="Next day">›</Link>
           {!isToday && <Link href="/" className="ml-6">Back to today</Link>}
         </div>
         <button className="askbtn" onClick={() => askCoach(isToday ? "What should I focus on today?" : `Can we talk about ${head}? `, false)}>Ask coach</button>
