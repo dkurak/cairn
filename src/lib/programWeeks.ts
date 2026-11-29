@@ -32,7 +32,7 @@ export function weekToStart(data: Pick<AppData, "programs" | "programWeeks" | "p
   const p = data.programs.find((x) => x.status === "active");
   if (!p || !data.weekPlansReady) return null;
   const pos = programPosition(p, today);
-  if (pos.over) return null;
+  if (pos.over || pos.eventWeek) return null;
   const row = storedWeek(data, p.id, pos.week);
   if (!row || (row.status ?? "live") !== "draft") return null;
   const home = data.plans.find((pl) => pl.kind === "home");
@@ -204,6 +204,15 @@ export function programNudge(data: AppData, p: Program, today: string): ProgramN
   if (p.status !== "active" || !data.weekPlansReady) return null;
   const pos = programPosition(p, today);
   if (pos.over) return null;
+  // weeks planned past the program's end (the taper moved to the week before a Mon/Tue event): line them up again
+  if (pos.totalWeeks && data.programWeeks.some((w) => w.program_id === p.id && w.week > pos.totalWeeks!)) {
+    const left = remainingWeeks(p, today);
+    if (left.length) return {
+      kind: "replan", key: `${p.id}|realign|${pos.totalWeeks}`, title: "Line the plan up with your event",
+      reasons: [`Your taper is now week ${pos.totalWeeks}, the week right before the event, and the weeks planned ahead were written for the old count. Re-plan the rest so the hard weeks lead into the taper.`],
+      weeks: left,
+    };
+  }
   const remaining = remainingWeeks(p, today);
   if (!remaining.length) return null;
   const rows = remaining.map((w) => storedWeek(data, p.id, w));
