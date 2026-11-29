@@ -142,7 +142,12 @@ export type CoachRow = {
 export type CoachTopic = { id: string; title: string; summary: string; created_at: string; updated_at: string };
 export type CoachThread = { id: string; title: string; created_at: string; updated_at: string };
 
-export type Profile = { id: string; display_name: string; role: "admin" | "member"; goals?: string; goals_updated_at?: string | null };
+export type Profile = {
+  id: string; display_name: string; role: "admin" | "member"; goals?: string; goals_updated_at?: string | null;
+  /** migration 0013 */
+  birth_date?: string | null; height_in?: number | null; target_weight_lb?: number | null; interests?: string;
+};
+export type WeightEntry = { id: string; date: string; weight_lb: number };
 
 /** One week of a program as it was planned (0008). */
 /** One week of a program as it was planned (0008). status/revision/note arrive with 0009: until then every week reads as live, revision 1. */
@@ -158,6 +163,7 @@ export type Activity = { id: string; date: string; name: string; seconds: number
 
 export type AppData = {
   profile: Profile;
+  weights: WeightEntry[];
   workouts: Workout[];
   plans: Plan[];
   state: PlanState;

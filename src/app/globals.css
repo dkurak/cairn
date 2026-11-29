@@ -680,3 +680,34 @@ details.more { display: grid; gap: 8px; }
 button.pill, a.pill { padding: 6px 14px; min-height: 0; height: auto; line-height: 1.2; font-size: .85rem; }
 
 .starters button.hint { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
+
+/* profile */
+.textinput.short { width: 84px; flex: none; }
+.weightline { display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; }
+.weightline strong { font-family: var(--font-display); font-size: 1.8rem; }
+.spark { width: 100%; height: 90px; }
+.weightlist li { display: grid; grid-template-columns: 1fr auto auto; gap: 12px; align-items: center; }
+@media (max-width: 520px) { .wrapsm { flex-wrap: wrap; } }
+
+/* login */
+.loginbrand { text-decoration: none; color: inherit; }
+.login .oauth { width: 100%; }
+.login .or { text-align: center; color: var(--muted); font-size: .85rem; }
+.loginlinks { display: grid; gap: 6px; justify-items: start; }
+
+/* guests: landing, browse, find */
+.guest { min-height: 100dvh; display: grid; grid-template-rows: auto 1fr auto; }
+.guesthead { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; padding: 10px 16px; border-bottom: 1px solid var(--line); background: var(--surface); }
+.guestbrand { display: flex; align-items: center; gap: 8px; text-decoration: none; color: var(--ink); }
+.guesthead nav { display: flex; gap: 16px; }
+.guestmain { max-width: 1000px; width: 100%; margin: 0 auto; padding: 24px 16px 48px; box-sizing: border-box; }
+.guestfoot { text-align: center; color: var(--muted); font-size: .85rem; padding: 16px; }
+.page.narrow { max-width: 760px; padding: 0; display: grid; gap: 14px; }
+.hero { display: grid; gap: 14px; padding: 36px 0 24px; justify-items: start; }
+.hero h1 { font-size: clamp(2.2rem, 6vw, 3.6rem); line-height: 1.05; margin: 0; }
+.hero p { font-size: 1.15rem; max-width: 620px; margin: 0; }
+.pill.big { font-size: 1rem; padding: 10px 20px; }
+.points { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 14px; }
+.guestrow { display: grid; gap: 8px; }
+@media (max-width: 640px) { .guesthead nav { order: 3; width: 100%; } }
+.page form .row .primary { width: auto; padding-left: 28px; padding-right: 28px; }

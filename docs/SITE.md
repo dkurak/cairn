@@ -4,7 +4,7 @@
 > an API route or a database migration updates this file in the same change. Add a line to the
 > [Changelog](#9-changelog) at the bottom. (The rule is also in `CLAUDE.md`, so cloud sessions follow it too.)
 
-As of 2026-11-28, migrations 0001-0012. (0011 `coach_threads`: without it the coach is one long chat, as before.) (0008 `program_weeks` and 0009 draft weeks + week versions must be applied in Supabase for planning ahead; without them the app falls back to the old behavior and the program pages say so.)
+As of 2026-11-28, migrations 0001-0013. (0011 `coach_threads`: without it the coach is one long chat, as before.) (0008 `program_weeks` and 0009 draft weeks + week versions must be applied in Supabase for planning ahead; without them the app falls back to the old behavior and the program pages say so.)
 
 ---
 
@@ -12,7 +12,8 @@ As of 2026-11-28, migrations 0001-0012. (0011 `coach_threads`: without it the co
 
 ```mermaid
 flowchart TD
-  login["/login<br/>email + password, or email link"] --> shell
+  guest["Guests: /welcome (landing at /), /browse, /find"] --> login
+  login["/login<br/>sign in / create account (password, Google/Apple when on), email link, reset"] --> shell
   cb["/auth/callback"] -.-> shell
 
   subgraph shell["App shell (every screen)"]
@@ -53,7 +54,7 @@ flowchart TD
 | Travel sheet | `TravelSheet.tsx` (opened by `openTravel`) | gear (gym / bodyweight), jogging, return date; sends the answers to the coach |
 | App state | `AppProvider.tsx` (`useApp()`) | `data`, `sb`, `uid`, `today`, `status`, `run`, `openLog`, `openTravel`, `saveProposal`, `askCoach`, `coachOpen`, `outbox` |
 
-Auth: `src/proxy.ts` sends signed-out visitors to `/login`; `(app)/layout.tsx` loads everything once (`loadAll`) and hands it to `AppProvider`.
+Auth: `src/proxy.ts` lets signed-out visitors see `/welcome` (it is `/` for guests), `/browse`, `/find`, `/login` and `/auth`, and sends everything else to `/login?next=...` (signed-in people never see `/welcome`; `/browse` goes to the Library); `(app)/layout.tsx` loads everything once (`loadAll`) and hands it to `AppProvider`.
 
 ## 3. Screens and their tiles
 
@@ -121,73 +122,14 @@ One workout in full: tags (category, version, yours/shared, "update watch"), the
 ### Coach topics `/coach`
 The coach chat (right pane, `Chat.tsx`) is a stream of thought, one chat at a time (+ New chat, Past chats). This page is the same Q&A filed by topic (`CoachTopics.tsx`): topic list with search (titles, summaries and the words inside every Q&A), a topic read as one ongoing thread (day dividers; a composer at the bottom keeps the conversation going in it - `/api/chat` with `topic_id`, the coach sees that topic's earlier Q&As), a subtle hover "⋯" per Q&A to move it if it landed in the wrong topic, rename / delete a topic, and **Organize** (`/api/organize`) for Q&As not filed yet. Needs migrations 0011 and 0012; without 0012 the page says so.
 
-### Account `/account` and Login `/login`
-Account: signed-in line, sign out, set a password. Login: password form, or "email me a link".
+### Guests `/welcome`, `/browse`, `/find` (route group `(guest)`)
+What a signed-out visitor sees, with its own light header (logo, Workouts, Find a workout, Sign in, Create account). **/welcome** is the landing (hero, four points, calls to action); **/browse** is the shared library, read-only, tap one for every set and rep (anon read of `owner_id is null` workouts via RLS); **/find** asks three questions (what, how long, what gear) and shows the best three matches (`lib/finder.ts`, no AI, no account), then invites them to create an account. Anything personal (plan, log, pain, coach) needs sign-in: the proxy sends it to `/login?next=`.
 
-## 4. Shared components
+### Login `/login`
+Sign in / Create account (first name, email, password >= 8), "Continue with Google / Apple" buttons only when `NEXT_PUBLIC_AUTH_PROVIDERS` lists them (the provider must be switched on in Supabase first), forgot password (emails a link, then set a new one on Profile), email sign-in link, and a "just looking" link to /browse. `?next=` is kept through sign-in and `/auth/callback`. A new account gets (migration 0013) an empty home plan, the build phase and the shared travel set; the coach builds the rest.
 
-| Component | What it is | Used by |
-|---|---|---|
-| `AppProvider` | context + data reload (`run`) + proposal saving + sheets | everything |
-| `Shell` | top bar, tabs, slide-out menu | `(app)/layout` |
-| `DayView` | the day screen | `/`, `/day/[date]` |
-| `ui.tsx` | the small shared pieces: `PainChip` (a value), `Tag` (a label), `SectionCard`, `PageHeader`, `AskCoachButton`, `ConfirmButton`, `PainPicker`, `FeelPicker`, `LogShortcuts` | every screen |
-| `lib/optimistic.ts` | pure "what the screen looks like the instant you tap" helpers; pass one as the 3rd argument of `run(...)` (check-ins, ticks, phase, travel off, entry edit/delete, areas, program pause/start/delete). A failed save reloads the real data | everywhere `run` is used |
-| `lib/format.ts` | the one set of date helpers (`shortDate`, `weekday`, `dayHeading`, `dateRange`, ...) | everywhere |
-| `WorkoutTile` | one way to show a workout: `row` (expands, Library) and `card` (links to the workout page); also `WorkoutActions` and `WorkoutRundowns` | Library, program week, DayView |
-| `RecentList` | day-grouped log with rest-day rows and the full entry editor (delete lives in the editor) | DayView, Plan, History |
-| `Rundown` | workout set/circuit tiles | WorkoutTile, WorkoutHistory, workout page |
-| `QuickCheck` | one-tap daily check-in | DayView |
-| `PainCard` | per-area pain card (uses `PainLine`) | Body |
-| `FeelPill` / `VertPill` | Rough / OK / Good / Great and vert pills | DayView, RecentList, program pages |
-| `RightNow` | where you're training + rehab mode (one card) | Plan |
-| `Programs` / `PhaseBar` | program card, saved bank, phase strip (links when given `hrefFor`); `useProgramActions`, `CriteriaList` | Plan, program page, DayView (banner), ProposalCard |
-| `ProposalCard` | coach suggestions as before/after cards with Save / Discard (workout, plan, program, program update, program weeks: plan ahead / re-plan) | Chat |
-| `Recap` | AI recap tile, cached per device | DayView |
-| `Watch` | Garmin download hook, week bundle card, "on watch" chip | Library |
-| `VersionList` | one version list (revision, date, note, changed rows, restore); shared by workout and week history | WorkoutHistory, WeekHistory |
-| `WorkoutHistory` | workout versions and restore | Library |
-| `WeekHistory` | program-week revisions, changed days marked, restore | Program week |
-| `WeekView` / `ProgramDashboard` | the week below the program header; gauges + phase tiles with week grids | program pages |
-| `PlanItems` | `PlanDayRow` (a day on one short row, tap for tiles), `PlanDayTile` (a day with a tile per workout) and `PlanItemsCompact` (days list with Changed tags) | Program week, ProposalCard |
-| `WeekStatus` | `WeekStatusTag` (On track / Behind / Done ...) and `WeekSourceTag` (Draft / Current plan / As planned) | Program pages |
-| `ProgramNudge` | the "plan ahead" / "re-plan" suggestion banner | Today, Plan |
-| `ProgramAhead` | the celebratory "plan is in place" tile (`programAhead` in `programWeeks.ts`) | Today, Plan |
-| `Chat` / `CoachDrawer` / `voice.ts` | saved conversation, thinking indicator, voice in and out | AppProvider |
-| `charts/*` | `StatTile`, `WeeklyBars`, `MixBars`, `PainTrend`, `PainLine`, `Heatmap`, `Spark`, tooltip | History, Body |
-
-## 5. Coach and APIs
-
-| Route | Purpose |
-|---|---|
-| `POST /api/organize` | files the unorganized coach Q&As (a user message + its reply, actions and cards) into topics: existing ones first, new ones when nothing fits. 60 Q&As per call. |
-| `POST /api/chat` | the coach (Claude, tool use). Saves every message to `coach_messages` (per chat via `thread_id`; a new chat is created from the first message when none is sent). The coach only sees the current chat's messages, plus the app's data. |
-| `GET /api/garmin` | builds a `.fit` (one workout) or a `.zip` (the week) |
-| `GET /api/recap` | the short AI recap shown on Today (includes the plan-ahead / re-plan suggestion) |
-| `GET /auth/callback` | magic-link landing (`token_hash` or PKCE `code`) |
-
-Coach tools (`/api/chat`): `log_session`, `pain_check`, `add_pain_area`, `propose_workout`, `propose_plan_change`, `propose_program`, `propose_program_update`, `propose_program_weeks` (plan ahead / re-plan: later weeks only, saved as drafts), `set_program_status`, `set_goals`, `review_training`, `set_phase`, `set_travel`, `skip_up_next`, `start_next_week`. Anything that changes a workout, plan or program is a **proposal**: it shows as a card and saves only when the person taps Save.
-
-## 6. Data
-
-| Migration | Adds |
-|---|---|
-| 0001 | `profiles`, `workouts`, `plans`, `plan_state`, `log_entries` (+ RLS, signup trigger) |
-| 0002 | `pain_areas`, `pain_checks`; new users start with an empty plan |
-| 0003 | `plan_state.travel_info` |
-| 0004 | `daily_checkins`, `coach_messages` |
-| 0005 | `workout_versions`, `garmin_exports`, `workouts.version` |
-| 0006 | `profiles.goals` |
-| 0007 | `programs`, `plans.program_id / program_week` |
-| 0008 | `program_weeks` (every program week kept as planned; saved when a plan is written for a program week) |
-| 0010 | `activities` (imported watch activities, one row each; gym strength lives only here) |
-| 0012 | `coach_topics` + `coach_messages.topic_id` (Q&As filed by topic, across chats; null = not organized yet) |
-| 0011 | `coach_threads` + `coach_messages.thread_id` (separate chats; existing messages become one "Earlier chats" thread) |
-| 0009 | `program_weeks.status` (draft / live), `revision`, `note`; `program_week_versions` (written by trigger, like workout versions) |
-
-Garmin history import (private data in git-ignored `data/garmin-watch`, `data/garmin-export`): `python3 scripts/garmin_sessions.py <Activity folder> data/garmin-export/activities.json`, then `npm run garmin:import` (dry run) / `-- --apply`. Skiing, running, biking, hiking, swimming become log entries (notes start with "Garmin"; anything already logged that day is left alone); gym strength stays out of the log. Re-runnable.
-
-Library modules (`src/lib`): `actions.ts` (all writes, shared by browser and coach), `rules.ts` (up next, green light, dates), `stats.ts` (History numbers), `format.ts` (dates), `programWeeks.ts` (pure rules: week plan, matching logged sessions to planned days, week status, program health, the nudge, coach prompts), `programs.ts` / `programInput.ts` (program position, `phaseAtWeek`, `weekRange`, `weekActivity`, phases, "done when" checks), `proposals.ts`, `review.ts` (digest for the coach), `types.ts`, `garmin/*` (`.fit` writer, steps, zip, status).
+### Profile `/account`
+**About you** (name, birthday with age, height, what you like to do, goals), **Weight** (latest, target, distance to target, a line over time, log a weight for any date, recent entries), **Sign-in and security** (email and providers, sign out, set/change password). The coach reads all of it (`lib/profile.ts` `profileLine`) and can log a weight or update the target/interests (`log_weight`).
 
 ### Program planning rules
 - **Drafts never touch the live plan.** The coach plans later weeks only (after the current one) as `draft` rows; a draft becomes the plan when its week arrives ("Use the draft") or when the person adopts it early. Re-planning replaces drafts and bumps the revision; nothing is deleted.
@@ -260,3 +202,4 @@ Still open:
 - 2026-11-28: Coach pane header is just "Coach" + a close button; the toolbar under it is + New chat / Past chats / Topics (pills). On laptop the cairn logo is the menu button (hover to peek, click to pin) instead of three lines.
 - 2026-11-29: Coach topics: two-pane (wide list + ongoing thread with day dividers and a composer to continue the discussion in the topic); "Move to" is now a subtle hover ⋯; header buttons same size.
 - 2026-11-29: The "Ask coach" header buttons never send anything: a whole question becomes a tappable pill in the coach pane (tap to ask), an unfinished sentence becomes the topic chip. Action buttons (Build this week, Use the draft...) still send.
+- 2026-11-29: Accounts for anyone: guest landing/browse/find, sign-up with password (Google/Apple buttons behind an env flag), password reset, `?next=`, profile page (birthday, height, interests, goals, weight over time), `log_weight` coach tool, migration 0013 (new signups start with an empty plan in the build phase).
