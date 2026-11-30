@@ -11,7 +11,7 @@ import LogSheet, { type SheetSpec } from "./LogSheet";
 import TravelSheet from "./TravelSheet";
 import CoachDrawer from "./CoachDrawer";
 
-type Outbox = { id: number; text: string; send: boolean } | null;
+type Outbox = { id: number; text: string; send: boolean; hints?: string[] } | null;
 type Ctx = {
   data: AppData;
   sb: SupabaseClient;
@@ -26,6 +26,8 @@ type Ctx = {
   saveProposal: (p: Proposal) => Promise<boolean>;
   /** Open the coach pane and send a message (send=false just pre-fills the box). */
   askCoach: (text: string, send?: boolean) => void;
+  /** Open the coach with a few suggestion pills (tap one to ask). Nothing is sent. */
+  suggestCoach: (hints: string[]) => void;
   coachOpen: boolean;
   setCoachOpen: (o: boolean) => void;
   outbox: Outbox;
@@ -79,6 +81,10 @@ export default function AppProvider({ initial, children }: { initial: AppData; c
 
   const askCoach = useCallback((text: string, send = true) => {
     setOutbox({ id: Date.now(), text, send });
+    setCoachOpen(true);
+  }, []);
+  const suggestCoach = useCallback((hints: string[]) => {
+    setOutbox({ id: Date.now(), text: "", send: false, hints });
     setCoachOpen(true);
   }, []);
 
@@ -167,7 +173,7 @@ export default function AppProvider({ initial, children }: { initial: AppData; c
     } else setTravelSheet(true);
   }, [data.state, run, sb]);
 
-  const value: Ctx = { data, sb, uid, today, status, setStatus, run, openLog: setSheet, openTravel, saveProposal, askCoach, coachOpen, setCoachOpen, outbox, clearOutbox: () => setOutbox(null) };
+  const value: Ctx = { data, sb, uid, today, status, setStatus, run, openLog: setSheet, openTravel, saveProposal, askCoach, suggestCoach, coachOpen, setCoachOpen, outbox, clearOutbox: () => setOutbox(null) };
 
   return (
     <AppCtx.Provider value={value}>

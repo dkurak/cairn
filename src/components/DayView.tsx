@@ -23,7 +23,7 @@ const first = (t: string) => t.replace(/ .*/, "");
 
 /** One layout for every day: past, today and future. Only the contents change. */
 export default function DayView({ date }: { date: string }) {
-  const { data, sb, today, run, openLog, askCoach } = useApp();
+  const { data, sb, today, run, openLog, askCoach, suggestCoach } = useApp();
   const { state, workouts, log, areas, checks } = data;
   const [editingId, setEditingId] = useState<string | null>(null);
   const stripRef = useRef<HTMLElement>(null);
@@ -124,6 +124,14 @@ export default function DayView({ date }: { date: string }) {
   }
 
   const loggedWorkouts = workoutsOf(dayEntries);
+  /** the end of a workout card: change it with the coach (suggestion pills, nothing sent) and log something else */
+  const changePills = (title: string) => [`Make ${title} easier`, `Make ${title} shorter`, `Swap an exercise in ${title}`, `Something hurts - adjust ${title}`];
+  const CardFoot = ({ title }: { title?: string }) => (
+    <div className="cardfoot">
+      {title && <button className="link" onClick={() => suggestCoach(changePills(title))}>Change this workout with the coach</button>}
+      <LogShortcuts inline />
+    </div>
+  );
   const weekDays = [mondayOf(date), addDays(mondayOf(date), 6)];
   const thisWeek = today >= weekDays[0] && today <= weekDays[1];
   const weekLabel = thisWeek ? "This week" : `${md(weekDays[0])} - ${md(weekDays[1])}`;
@@ -192,8 +200,8 @@ export default function DayView({ date }: { date: string }) {
               {(next.type === "item" || next.type === "calm") && (
                 <div className="row"><button onClick={doNext}>Do {first(todayTitle) || "the next one"} today anyway</button></div>
               )}
-              <LogShortcuts inline />
               {doneWorkouts.length > 0 && <WorkoutRundowns workouts={doneWorkouts} />}
+              <CardFoot />
             </section>
           )}
 
@@ -208,9 +216,12 @@ export default function DayView({ date }: { date: string }) {
                     <div>Latest {primary.name} check: <Chip p={checksFor(checks, primary.id)[0].pain} /> <span className="note">({md(checksFor(checks, primary.id)[0].date)}) · need 3 or less to start</span></div>
                   )}
                   <div className="row"><button className="primary" onClick={doNext}>Done - log it</button></div>
-                  <LogShortcuts inline />
                   <WorkoutRundowns workouts={todayWorkouts} />
-                  <div className="row"><button className="link" onClick={() => run(() => setPhase(sb, state, "build"), undefined, optPhase("build"))}>Everyday pain is 3/10 or less - start the plan</button></div>
+                  <div className="cardfoot">
+                    <button className="link" onClick={() => suggestCoach(changePills(next.item.title))}>Change this workout with the coach</button>
+                    <button className="link" onClick={() => run(() => setPhase(sb, state, "build"), undefined, optPhase("build"))}>Everyday pain is 3/10 or less - start the plan</button>
+                    <LogShortcuts inline />
+                  </div>
                 </>
               )}
               {next.type === "item" && (
@@ -222,9 +233,8 @@ export default function DayView({ date }: { date: string }) {
                     <button className="primary" onClick={doNext}>Done - log it</button>
                     <button onClick={() => run(() => skipUpNext(sb, data))}>Skip</button>
                   </div>
-                  <LogShortcuts inline />
                   <WorkoutRundowns workouts={todayWorkouts} />
-                  <div className="row"><button className="link" onClick={() => askCoach(`Can you make today's workout (${todayTitle}) easier or swap something? `, false)}>Change this workout with the coach</button></div>
+                  <CardFoot title={todayTitle} />
                 </>
               )}
               {next.type === "empty" && (
@@ -276,9 +286,9 @@ export default function DayView({ date }: { date: string }) {
                   </>
                 )
               )}
-              <div className="row">
-                <button className="primary" onClick={() => openLog({ whats: [defaultWorkoutName(data)], date })}>Log something for this day</button>
-              </div>
+              {dayEntries.length > 0
+                ? <div className="cardfoot"><button className="link" onClick={() => openLog({ whats: [defaultWorkoutName(data)], date })}>+ Log more</button></div>
+                : <div className="row"><button className="primary" onClick={() => openLog({ whats: [defaultWorkoutName(data)], date })}>Log something for this day</button></div>}
             </section>
           )}
 
@@ -291,7 +301,7 @@ export default function DayView({ date }: { date: string }) {
                   <div className="note">{plannedItem.note}</div>
                   <div className="row"><button className="primary" disabled>Done - log it</button><button disabled>Skip</button></div>
                   <WorkoutRundowns workouts={itemWorkoutIds(plannedItem, workouts, log).map(wById)} />
-                  <div className="row"><button className="link" onClick={() => askCoach(`Can you change what I have planned for ${head} (${plannedItem.title})? `, false)}>Change this with the coach</button></div>
+                  <div className="cardfoot"><button className="link" onClick={() => suggestCoach(changePills(plannedItem.title))}>Change this with the coach</button></div>
                 </>
               ) : (
                 <>

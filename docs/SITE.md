@@ -208,3 +208,4 @@ Still open:
 - 2026-11-29: Accounts for anyone: guest landing/browse/find, sign-up with password (Google/Apple buttons behind an env flag), password reset, `?next=`, profile page (birthday, height, interests, goals, weight over time), `log_weight` coach tool, migration 0013 (new signups start with an empty plan in the build phase).
 - 2026-11-29: Sign-ups closed behind a "Coming soon" card (`NEXT_PUBLIC_SIGNUPS_OPEN`); guest pages and sign-in stay.
 - 2026-11-29: Ops scripts (`scripts/ops/`): apply migrations, change Supabase Auth settings and Vercel env vars from the terminal; migrate workflow on merge to main.
+- 2026-11-30: Workout cards end with one footer (`cardfoot`): "Change this workout with the coach" (opens the coach with suggestion pills, nothing sent - `suggestCoach`) and "Or log:" shortcuts; a day that already has entries says "+ Log more" instead of a big button.

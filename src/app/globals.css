@@ -711,3 +711,5 @@ button.pill, a.pill { padding: 6px 14px; min-height: 0; height: auto; line-heigh
 .guestrow { display: grid; gap: 8px; }
 @media (max-width: 640px) { .guesthead nav { order: 3; width: 100%; } }
 .page form .row .primary { width: auto; padding-left: 28px; padding-right: 28px; }
+
+.cardfoot { display: grid; gap: 6px; justify-items: start; border-top: 1px solid var(--line); padding-top: 10px; margin-top: 4px; }
