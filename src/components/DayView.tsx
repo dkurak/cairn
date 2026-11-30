@@ -14,7 +14,7 @@ import { LogShortcuts, PainChip as Chip, SectionCard } from "./ui";
 import { parseISO as parse, weekday as dow, shortDate as md } from "@/lib/format";
 import { deleteEntry, setPhase, skipUpNext, startNextWeek, updateEntry } from "@/lib/actions";
 import { firstTrackedDay } from "@/lib/stats";
-import { activeProgram, mondayOf, programPosition, weekRange } from "@/lib/programs";
+import { activeProgram, programPosition, weekRange } from "@/lib/programs";
 import { storedWeek } from "@/lib/programWeeks";
 import { activePlan, addDays, checksFor, defaultWorkoutName, greenLight, itemWorkoutIds, painClass, primaryArea, projectedItems, sortedLog, tours, upNext } from "@/lib/rules";
 import { optEntry, optEntryGone, optPhase } from "@/lib/optimistic";
@@ -52,20 +52,29 @@ export default function DayView({ date }: { date: string }) {
   const doneWorkouts = workoutsOf(todayEntries);
   const doneToday = todayEntries.length > 0;
   const upcoming = doneToday && next.type === "item" ? [next.item, ...projected] : projected;
-  /** a day in a later program week that has a plan drafted: that week's day (by its weekday label, else its place in the week) */
-  const draftedAt = (d: string) => {
-    if (!prog || d <= today) return undefined; // drafts count even in travel mode: they're the program's intent for those weeks
+  /**
+   * A day in a later program week that has a plan written ahead: that week's day (by its weekday label, else its place
+   * in the week). While traveling, the travel set holds until the return date; later weeks take over from that day
+   * (no return date = still traveling, so the travel set carries on until you switch to At home).
+   */
+  const back = state.travel ? state.travel_info?.returns : undefined;
+  const weekRowAt = (d: string) => {
+    if (!prog || d <= today) return undefined;
+    if (state.travel && (!back || d < back)) return undefined;
     const pos = programPosition(prog, today);
     for (let w = pos.week + 1; w <= pos.week + 12; w++) {
       const r = weekRange(prog, w);
       if (!r || d < r.start) return undefined;
       if (d > r.end) continue;
-      const items = storedWeek(data, prog.id, w)?.items ?? [];
+      const row = storedWeek(data, prog.id, w);
+      const items = row?.items ?? [];
       const dow = dowName(d);
-      return items.find((i) => i.day.trim().slice(0, 3).toLowerCase() === dow) ?? items[Math.round((+parse(d) - +parse(r.start)) / 86400000)];
+      const item = items.find((i) => i.day.trim().slice(0, 3).toLowerCase() === dow) ?? items[Math.round((+parse(d) - +parse(r.start)) / 86400000)];
+      return item ? { item, draft: (row?.status ?? "live") === "draft" } : undefined;
     }
     return undefined;
   };
+  const draftedAt = (d: string) => weekRowAt(d)?.item;
   const plannedAt = (d: string) => draftedAt(d) ?? upcoming[offsetOf(d) - 1];
   const plannedItem = isFuture ? plannedAt(date) : undefined;
   const dayEntries = entriesOn(date);
@@ -97,8 +106,8 @@ export default function DayView({ date }: { date: string }) {
     if (!it) return "-";
     return it.cycle ? first(itemWorkoutIds(it, workouts, log).map(wById)[0]?.name ?? it.title) : first(it.title);
   };
-  // a fixed Monday-Sunday week: tapping a day moves the highlight, not the strip (it only changes when you cross into another week)
-  const window7 = [0, 1, 2, 3, 4, 5, 6].map((n) => addDays(mondayOf(date), n));
+  // the selected day sits in the middle, so the day before and after are always one tap away (even on a Sunday)
+  const window7 = [-3, -2, -1, 0, 1, 2, 3].map((n) => addDays(date, n));
   /** a day you trained: green. Rest days stay grey. */
   const trained = (d: string) => d <= today && entriesOn(d).some((e) => e.kind === "workout" || e.kind === "tour");
 
@@ -132,19 +141,16 @@ export default function DayView({ date }: { date: string }) {
       <LogShortcuts inline />
     </div>
   );
-  const weekDays = [mondayOf(date), addDays(mondayOf(date), 6)];
-  const thisWeek = today >= weekDays[0] && today <= weekDays[1];
-  const weekLabel = thisWeek ? "This week" : `${md(weekDays[0])} - ${md(weekDays[1])}`;
-  const head = isToday ? "Today" : parse(date).toLocaleDateString(undefined, { weekday: "long", month: "short", day: "numeric" });
+  const head = isToday ? "Today" : parse(date).toLocaleDateString(undefined, { weekday: "short", month: "short", day: "numeric" }); // "Mon, Nov 30": keeps the header on one line
 
   return (
     <div className="page">
       <div className="page-head">
         <div className="row gap-6">
-          <Link href={hrefFor(addDays(date, -7))} className="iconlink" aria-label="Previous week">‹</Link>
-          <h1 className="weektitle">{weekLabel}</h1>
-          <Link href={hrefFor(addDays(date, 7))} className="iconlink" aria-label="Next week">›</Link>
-          {!isToday && <Link href="/" className="ml-6">Back to today</Link>}
+          <Link href={hrefFor(addDays(date, -1))} className="iconlink" aria-label="Previous day">‹</Link>
+          <h1>{head}</h1>
+          <Link href={hrefFor(addDays(date, 1))} className="iconlink" aria-label="Next day">›</Link>
+          {!isToday && <Link href="/" className="ml-6">Today</Link>}
         </div>
         <button className="askbtn" onClick={() => askCoach(isToday ? "What should I focus on today?" : `Can we talk about ${head}? `, false)}>Ask coach</button>
       </div>

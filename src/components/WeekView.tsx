@@ -72,8 +72,8 @@ export default function WeekView({ p, week }: { p: Program; week: number }) {
               {timing === "now" ? (
                 wp.source === "draft" ? (
                   <>
-                    <button className="primary" onClick={() => run(() => adoptDraftWeek(sb, data, p, week), "Couldn't start that week. Try again.")}>Use this draft</button>
-                    <button onClick={() => askCoach(`Rewrite week ${week} of my "${p.title}" program, starting from the draft and what I've actually done since.`)}>Adjust it first</button>
+                    <button className="primary" onClick={() => run(() => adoptDraftWeek(sb, data, p, week), "Couldn't start that week. Try again.")}>Start it now</button>
+                    <button onClick={() => askCoach(`Rewrite week ${week} of my "${p.title}" program, starting from what's planned and what I've actually done since.`)}>Adjust it first</button>
                   </>
                 ) : (
                   <button className="primary" onClick={() => askCoach(`${items.length ? "Rewrite" : "Build"} week ${week} of my "${p.title}" program.`)}>{items.length ? "Rewrite this week" : "Build this week"}</button>
@@ -81,7 +81,7 @@ export default function WeekView({ p, week }: { p: Program; week: number }) {
               ) : timing === "future" ? (
                 data.weekPlansReady ? (
                   <>
-                    <button className="primary" onClick={() => askCoach(redraftPrompt(p, week, wp.source === "draft"))}>{wp.source === "draft" ? "Redraft this week" : "Draft this week"}</button>
+                    <button className="primary" onClick={() => askCoach(redraftPrompt(p, week, wp.source === "draft"))}>{wp.source === "draft" ? "Rework this week" : "Plan this week"}</button>
                     {undrafted.length > 0 && <button onClick={() => askCoach(planAheadPrompt(p, undrafted))}>Plan all remaining weeks</button>}
                   </>
                 ) : <span className="note">Planning ahead needs a database update (migration 0009).</span>
@@ -112,13 +112,13 @@ export default function WeekView({ p, week }: { p: Program; week: number }) {
           {items.length ? (
             <>
               {wp.source === "current" && !hasRow && <span className="note">This is your current plan. It isn&apos;t kept for the program yet - tap &quot;Keep this week&quot; to save it.</span>}
-              {wp.source === "draft" && <span className="note">A draft, planned ahead. It becomes your plan when the week arrives, and the coach adjusts it to what you&apos;ve actually done.</span>}
+              {wp.source === "draft" && <span className="note">Planned ahead. It starts by itself when the week arrives; ask the coach to rework it any time.</span>}
               {wp.note && <span className="note"><strong>Why:</strong> {wp.note}</span>}
               {rolled > 0 && <span className="note">A short week (it started mid-week). The other {rolled} day{rolled === 1 ? "" : "s"} of this plan carry into next week.</span>}
               <div className="dayrows">{items.map((it) => <PlanDayRow key={it.key} item={it} workouts={data.workouts} log={data.log} did={loggedKeys.has(it.key)} />)}</div>
             </>
           ) : (
-            <span className="empty">{timing === "future" ? "Not planned yet. Use \"Draft this week\" to see it, or plan every remaining week at once." : timing === "past" ? "No plan was kept for this week." : "No plan for this week yet - build it from the card on the left."}</span>
+            <span className="empty">{timing === "future" ? "Not planned yet. Use \"Plan this week\" to see it, or plan every remaining week at once." : timing === "past" ? "No plan was kept for this week." : "No plan for this week yet - build it from the card on the left."}</span>
           )}
         </SectionCard>
       </div>

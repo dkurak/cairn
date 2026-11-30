@@ -49,6 +49,7 @@ flowchart TD
 | Top bar | `Shell.tsx` | menu button (laptop only), "Cairn", At home / Traveling switch, avatar to `/account` |
 | Bottom tabs (phone) | `Shell.tsx` | Today, Coach (opens the pane), Body, Plan, History, Library |
 | Slide-out menu (laptop) | `Shell.tsx` | pushes the page right, stays open while navigating, remembered in `localStorage` (`cairn.menu`) |
+| Pull to refresh | `PullToRefresh.tsx` (in `Shell`) | home-screen app only (Safari has its own): pull down from the top, spinner, release to reload the page (new data + new version); ignored in the coach pane, sheets, the day strip and inputs |
 | Coach pane | `CoachDrawer.tsx` + `Chat.tsx` | right side, pushes the page left; stays mounted so the chat keeps its state; Esc closes |
 | Log sheet | `LogSheet.tsx` (opened by `openLog`) | workout(s), date, vert, pain, feel, notes; also used for rest days and back-dated entries |
 | Travel sheet | `TravelSheet.tsx` (opened by `openTravel`) | gear (gym / bodyweight), jogging, return date; sends the answers to the coach |
@@ -64,7 +65,7 @@ Same layout for past, today and future; only the contents change. Future days gr
 | Tile | Component | Shown |
 |---|---|---|
 | Header: ‹ day ›, Back to today, Ask coach | `DayView` | always |
-| Day strip (7 tiles; rest = dashed grey, tour = accent, selected = filled) | `DayView` | always |
+| Day strip (7 tiles centred on the selected day; rest = dashed grey, tour = accent, selected = filled) | `DayView` | always |
 | Up next (calm-down / plan item / no plan / week done) | `DayView` | today |
 | Done card (what was logged, rundown) | `DayView` | past days |
 | Planned card (disabled Done / Skip, rundown) | `DayView` | future days |
@@ -135,7 +136,7 @@ Sign in / Create account (first name, email, password >= 8), "Continue with Goog
 Instead of the Supabase and Vercel dashboards. Tokens live in `.env.local` (git-ignored): `SUPABASE_ACCESS_TOKEN`, `VERCEL_TOKEN`, `VERCEL_PROJECT` (+ `VERCEL_TEAM_ID` for a team). `npm run ops:migrate` applies pending `supabase/migrations/*.sql` (dry run by default, `-- --apply`; remembers them in `public.cairn_migrations`; one-time `-- --baseline 0013` for what was run by hand); `.github/workflows/migrate.yml` does the same when a migration reaches `main`. `npm run ops:auth -- show | signups on|off | confirm on|off | urls <site>` changes Supabase Auth settings. `npm run ops:vercel -- list | set KEY VALUE | remove KEY` manages env vars (NEXT_PUBLIC_* need a redeploy: push to main).
 
 ### Program planning rules
-- **Drafts never touch the live plan.** The coach plans later weeks only (after the current one) as `draft` rows; a draft becomes the plan when its week arrives ("Use the draft") or when the person adopts it early. Re-planning replaces drafts and bumps the revision; nothing is deleted.
+- **Planned weeks start by themselves.** The coach plans later weeks only (after the current one), stored as `draft` rows; the screens just say "Planned" (no "draft" wording anywhere). When a planned week arrives it becomes the live plan automatically (`weekToStart` in `lib/programWeeks.ts`, run from `AppProvider`), or early with "Start it now" on the week page. While traveling it waits for the return date. Re-planning replaces planned weeks and bumps the revision; nothing is deleted.
 - **Program weeks run Monday to Sunday** (`mondayOf`, `weekRange` in `lib/programs.ts`). A program started mid-week has a short week 1 that ends Sunday; week 2 starts Monday. In a short week 1 only the plan days that fall in it (`itemsInWeek`, walking the plan's weekday labels) are shown and counted; the rest carry into next week. Logged sessions that aren't in the plan show as "not in the plan".
 - **Week status.** Finished week: 80%+ of planned days logged = Done, 50%+ = Partly done, less = Missed. Current week: compared with how much should be done by now - more than one day behind = Behind, more than one ahead = Ahead, else On track. Pain over 3 during a session adds a flag. Each logged session counts for one planned day.
 - **Suggestions.** `programNudge` offers "plan ahead" when no later week is planned, and "re-plan" when the program is behind or flagged and the drafts weren't redone since. Re-plan is always the person's tap (or the coach's offer); never automatic. "Not now" is remembered on the device.
@@ -197,6 +198,13 @@ Still open:
 - 2026-11-28: Day strip fits the screen (no sideways scroll) and swiping it left/right changes week, same as the arrows.
 - 2026-11-28: Day strip and future days show the drafted weeks' plan for later program weeks (by weekday), not just the rest of the live plan.
 - 2026-11-28: Future days show drafted weeks in travel mode too (they were hidden while traveling).
+- 2026-11-29: History: removed the "Tracking started ..., so that's where this view begins" note; the Sessions tile already says "since <date>".
+- 2026-11-29: History "per week" averages over the weeks the range actually covers (`Window.spanWeeks`): with under a year of history, Year (and Quarter) match Max instead of dividing by 52 (13). "vs the weeks before" still compares full ranges. Tests in `scripts/test-stats.mts`.
+- 2026-11-29: Day header link is just "Today" and the day reads "Mon, Nov 30", so the header stays on one line. Pull to refresh with a spinner in the home-screen app (`PullToRefresh`).
+- 2026-11-29: Taper before Monday/Tuesday events: training ends the Sunday before (`trainingEnd` in `lib/programs.ts`), so the last program week is the taper and the event days show as "Event week" (taper holds, nothing to plan, over only once the date has passed). The coach gets a week-by-week calendar for the active event program. Planned weeks past the new end trigger a "Line the plan up with your event" re-plan suggestion.
+- 2026-11-29: No more drafts in the UI: weeks planned ahead say "Planned" and start by themselves when their week arrives (after the return date if traveling). "Use the draft" banner/buttons removed; "Redraft"/"Draft this week" are now "Rework"/"Plan this week". The coach calls them planned weeks.
+- 2026-11-29: Day strip centres on the selected day again (3 days either side), so tomorrow is always one tap away; the heading is the day ("Today" / "Monday, Nov 30") and the arrows move a day. Replaces the fixed Monday-Sunday strip and week heading from 2026-11-28.
+- 2026-11-29: While traveling, future days show the travel set until the trip's return date; later program weeks (drafted or live) take over from that date. No return date = still traveling, travel set carries on. Days from a drafted week say "Draft", not "Planned".
 - 2026-11-28: Goal day: the day an active/paused event program aims at (`target_date`) gets a "★ Goal day" tile (title, goal, days to go, plan with the coach) on its day page and a gold-edged "★ Goal" tile in the strip.
 - 2026-11-28: Program page dashboard: "Where you stand" gauges (green/amber/red) and one tile per phase with its weeks as a Monday-Sunday grid (planned, done, missed, goal day); replaces the phase pills.
 - 2026-11-28: Opening a page scrolls to its top (`Shell`); moving between the weeks of one program keeps your place.

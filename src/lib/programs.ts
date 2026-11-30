@@ -7,6 +7,16 @@ const days = (a: string, b: string) => Math.round((+new Date(b + "T12:00:00") - 
 /** The Monday on or before a date: program weeks run Monday to Sunday, so a program started mid-week has a short first week. */
 export const mondayOf = (iso: string) => addDays(iso, -((new Date(iso + "T12:00:00").getDay() + 6) % 7));
 
+/**
+ * The last day of training before an event. A Monday or Tuesday event leaves only a day or two of its own week
+ * to taper in, so training ends the Sunday before: that week is the program's last (the taper) and the event
+ * days themselves are "event week". Wednesday to Sunday events keep their own week as the last one.
+ */
+export function trainingEnd(target: string) {
+  const dow = new Date(target + "T12:00:00").getDay(); // 0 Sun ... 6 Sat
+  return dow === 1 || dow === 2 ? addDays(target, -dow) : target;
+}
+
 export type ProgramPosition = {
   week: number; // 1-based, from start_date
   totalWeeks: number | null;
@@ -14,13 +24,15 @@ export type ProgramPosition = {
   phaseFocus: string | null;
   phaseIndex: number;
   daysToTarget: number | null;
-  over: boolean; // past the last week or the event day
+  over: boolean; // past the event day (or past the last week, without a date)
+  /** the event's own days after training ended (a Mon/Tue event): the taper holds, no new week to plan */
+  eventWeek: boolean;
 };
 
 /** Length in weeks: events run from the start to the date; otherwise explicit, else the phases. */
 export function programWeeks(p: Program, from = p.start_date ?? todayISO()): number | null {
   if (p.kind === "milestone") return null; // done when it's done
-  if (p.target_date) return Math.max(1, Math.ceil((days(mondayOf(from), p.target_date) + 1) / 7));
+  if (p.target_date) return Math.max(1, Math.ceil((days(mondayOf(from), trainingEnd(p.target_date)) + 1) / 7));
   if (p.weeks) return p.weeks;
   const sum = p.phases.reduce((a, x) => a + (x.weeks || 0), 0);
   return sum || null;
@@ -81,7 +93,8 @@ export function programPosition(p: Program, today = todayISO()): ProgramPosition
   const { index: phaseIndex, phase } = phaseAtWeek(p, week, phases);
   return {
     week, totalWeeks, phase: phase?.name ?? null, phaseFocus: phase?.focus ?? null, phaseIndex, daysToTarget,
-    over: p.kind === "event" && ((daysToTarget != null && daysToTarget < 0) || (totalWeeks != null && week > totalWeeks)),
+    over: p.kind === "event" && (daysToTarget != null ? daysToTarget < 0 : totalWeeks != null && week > totalWeeks),
+    eventWeek: p.kind === "event" && totalWeeks != null && week > totalWeeks && (daysToTarget ?? -1) >= 0,
   };
 }
 
@@ -106,7 +119,7 @@ export function needsNewWeek(data: Pick<AppData, "programs">, plan: Plan | undef
   const p = activeProgram(data);
   if (!p) return null;
   const pos = programPosition(p, today);
-  if (pos.over) return null;
+  if (pos.over || pos.eventWeek) return null; // nothing to plan in the event's own days
   if (!plan || plan.program_id !== p.id || (plan.program_week ?? 0) < pos.week) return { program: p, pos };
   return null;
 }
@@ -118,10 +131,24 @@ export function positionLabel(p: Program, pos = programPosition(p), crit?: { met
   if (p.kind === "milestone")
     return [p.status === "active" ? `Week ${pos.week}` : null, p.status === "active" ? pos.phase : null, crit?.total ? `${crit.met} of ${crit.total} checks met` : null, p.target_date ? `aiming for ${fmtDate(p.target_date)}` : null].filter(Boolean).join(" · ");
   return [
-    p.status === "active" ? `Week ${pos.week}${pos.totalWeeks ? ` of ${pos.totalWeeks}` : ""}` : null,
+    p.status === "active" ? (pos.eventWeek ? "Event week" : `Week ${pos.week}${pos.totalWeeks ? ` of ${pos.totalWeeks}` : ""}`) : null,
     p.status === "active" ? pos.phase : null,
     p.target_date ? (pos.daysToTarget! > 0 ? `${pos.daysToTarget} days to ${fmtDate(p.target_date)}` : pos.daysToTarget === 0 ? "Today's the day" : `${fmtDate(p.target_date)} has passed`) : null,
   ].filter(Boolean).join(" · ");
+}
+
+/** "1 Nov 27-29 Base, 2 Nov 30-Dec 6 Base, ... 8 Jan 11-17 Taper; event Mon Jan 18" - so the coach plans the right weeks. */
+export function weekCalendar(p: Program) {
+  const total = programWeeks(p);
+  if (!p.start_date || !total || total > 26) return "";
+  const phases = effectivePhases(p);
+  const short = (iso: string) => new Date(iso + "T12:00:00").toLocaleDateString("en-US", { month: "short", day: "numeric" });
+  const weeks = Array.from({ length: total }, (_, i) => {
+    const r = weekRange(p, i + 1)!;
+    return `${i + 1} ${short(r.start)}-${short(r.end)} ${phaseAtWeek(p, i + 1, phases).phase?.name ?? ""}`;
+  });
+  const ev = p.kind === "event" && p.target_date ? `; event ${new Date(p.target_date + "T12:00:00").toLocaleDateString("en-US", { weekday: "short" })} ${short(p.target_date)}${trainingEnd(p.target_date) !== p.target_date ? " (training ends the Sunday before; the last week is the taper)" : ""}` : "";
+  return `week calendar: ${weeks.join(", ")}${ev}`;
 }
 
 /** One line per program for the coach. */
@@ -129,7 +156,7 @@ export function programLine(p: Program, data?: CritData, today = todayISO()) {
   const pos = programPosition(p, today);
   const crit = data && p.kind === "milestone" ? evaluateCriteria(p, data, today) : null;
   const prefs = Object.entries(p.preferences ?? {}).filter(([, v]) => v).map(([k, v]) => `${k}: ${v}`).join("; ");
-  return `"${p.title}" [${p.status}${p.status === "active" ? `, started ${p.start_date}, week ${pos.week}${pos.totalWeeks ? `/${pos.totalWeeks}` : ""}, phase ${pos.phase ?? "-"} (${pos.phaseFocus ?? ""})` : ""}] ${p.kind}${p.target_date ? ` on ${p.target_date}` : ""}; goal: ${p.goal}; ${p.days_per_week ?? "?"} days/wk; phases: ${effectivePhases(p).map((x) => `${x.name} ${x.weeks}w (${x.focus})`).join(" > ") || "-"}${prefs ? `; prefs: ${prefs}` : ""}${p.notes ? `; notes: ${p.notes}` : ""}${crit ? `; checks ${crit.met}/${crit.total}${crit.allMet ? " ALL MET - suggest calling it done" : ""}: ${crit.results.map((r) => `${r.label} (${r.met ? "met" : r.progress})`).join(", ")}` : ""}${p.resumes_id ? "; paused another program when it started (offer to resume it when done)" : ""}${p.status === "done" && p.outcome ? `; outcome: ${p.outcome}` : ""}`;
+  return `"${p.title}" [${p.status}${p.status === "active" ? `, started ${p.start_date}, week ${pos.week}${pos.totalWeeks ? `/${pos.totalWeeks}` : ""}, phase ${pos.phase ?? "-"} (${pos.phaseFocus ?? ""})` : ""}] ${p.kind}${p.target_date ? ` on ${p.target_date}` : ""}; goal: ${p.goal}; ${p.days_per_week ?? "?"} days/wk; phases: ${effectivePhases(p).map((x) => `${x.name} ${x.weeks}w (${x.focus})`).join(" > ") || "-"}${prefs ? `; prefs: ${prefs}` : ""}${p.notes ? `; notes: ${p.notes}` : ""}${crit ? `; checks ${crit.met}/${crit.total}${crit.allMet ? " ALL MET - suggest calling it done" : ""}: ${crit.results.map((r) => `${r.label} (${r.met ? "met" : r.progress})`).join(", ")}` : ""}${p.resumes_id ? "; paused another program when it started (offer to resume it when done)" : ""}${p.status === "done" && p.outcome ? `; outcome: ${p.outcome}` : ""}${p.status === "active" && weekCalendar(p) ? `; ${weekCalendar(p)}` : ""}`;
 }
 
 

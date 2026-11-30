@@ -43,10 +43,6 @@ export default function History() {
         {RANGES.map((r) => <button key={r.key} aria-pressed={range === r.key} onClick={() => setRange(r.key)}>{r.label}</button>)}
       </div>
 
-      {st.win.clamped && (
-        <p className="note m0">Tracking started {md(st.win.start)}, so that&apos;s where this view begins. It fills out as you keep logging.</p>
-      )}
-
       {!hasData && (
         <SectionCard>
           <span className="empty">Nothing in this range yet. Log a session or a check-in and it will show up here.</span>
@@ -71,7 +67,7 @@ export default function History() {
         <StatTile
           label={`Sessions · ${periodLabel}`}
           value={String(st.sess.length)}
-          sub={st.series.length ? `${(st.sess.length / Math.max(1, st.win.weeks)).toFixed(1)} per week` : undefined}
+          sub={st.series.length ? `${(st.sess.length / st.win.spanWeeks).toFixed(1)} per week` : undefined}
           delta={sessionDelta == null ? null : { text: `${sessionDelta > 0 ? "+" : ""}${sessionDelta} vs the ${st.win.weeks} weeks before`, dir: sessionDelta > 0 ? "up" : sessionDelta < 0 ? "down" : "flat", good: null }}
         />
         <StatTile label="Active days" value={String(activeDays)} sub={`of ${st.totalDays} days`} />

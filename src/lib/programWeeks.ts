@@ -23,6 +23,25 @@ export function weekPlan(data: Pick<AppData, "programWeeks" | "plans" | "state" 
   return { week, items: [], source: "none", revision: 0, note: "" };
 }
 
+/**
+ * A week planned ahead starts by itself when it arrives: the active program has moved to a week that was planned
+ * ahead (status draft) and the home plan isn't that week yet. While traveling it waits until the return date (no
+ * return date = still away). Returns what to start, or null.
+ */
+export function weekToStart(data: Pick<AppData, "programs" | "programWeeks" | "plans" | "state" | "weekPlansReady">, today: string) {
+  const p = data.programs.find((x) => x.status === "active");
+  if (!p || !data.weekPlansReady) return null;
+  const pos = programPosition(p, today);
+  if (pos.over || pos.eventWeek) return null;
+  const row = storedWeek(data, p.id, pos.week);
+  if (!row || (row.status ?? "live") !== "draft") return null;
+  const home = data.plans.find((pl) => pl.kind === "home");
+  if (home?.program_id === p.id && (home.program_week ?? 0) >= pos.week) return null;
+  const back = data.state.travel ? data.state.travel_info?.returns : undefined;
+  if (data.state.travel && (!back || today < back)) return null;
+  return { program: p, week: pos.week };
+}
+
 // ---------- what counts, and what got done ----------
 const KEYWORDS = ["run", "jog", "bike", "hike", "swim", "walk", "ski"] as const;
 /** "Easy run 20-30 min" has no library workout, but a logged "Run" is clearly it. */
@@ -185,12 +204,21 @@ export function programNudge(data: AppData, p: Program, today: string): ProgramN
   if (p.status !== "active" || !data.weekPlansReady) return null;
   const pos = programPosition(p, today);
   if (pos.over) return null;
+  // weeks planned past the program's end (the taper moved to the week before a Mon/Tue event): line them up again
+  if (pos.totalWeeks && data.programWeeks.some((w) => w.program_id === p.id && w.week > pos.totalWeeks!)) {
+    const left = remainingWeeks(p, today);
+    if (left.length) return {
+      kind: "replan", key: `${p.id}|realign|${pos.totalWeeks}`, title: "Line the plan up with your event",
+      reasons: [`Your taper is now week ${pos.totalWeeks}, the week right before the event, and the weeks planned ahead were written for the old count. Re-plan the rest so the hard weeks lead into the taper.`],
+      weeks: left,
+    };
+  }
   const remaining = remainingWeeks(p, today);
   if (!remaining.length) return null;
   const rows = remaining.map((w) => storedWeek(data, p.id, w));
   const drafted = rows.filter((r): r is ProgramWeek => !!r);
   if (!drafted.length) {
-    return { kind: "plan_ahead", key: `${p.id}|ahead`, title: `Weeks ${remaining[0]}-${remaining[remaining.length - 1]} aren't planned yet`, reasons: ["See the whole program up front. The coach drafts every remaining week, and you can re-plan as you go."], weeks: remaining };
+    return { kind: "plan_ahead", key: `${p.id}|ahead`, title: `Weeks ${remaining[0]}-${remaining[remaining.length - 1]} aren't planned yet`, reasons: ["See the whole program up front. The coach plans every remaining week, and you can re-plan as you go."], weeks: remaining };
   }
   const health = programHealth(data, p, today);
   if (health.state !== "behind" && health.state !== "attention") return null;
@@ -222,7 +250,7 @@ export function programAhead(data: AppData, p: Program, today: string): ProgramA
 export function nudgeLine(n: ProgramNudge | null, ahead?: ProgramAhead | null): string {
   if (!n) return ahead ? `PLAN IS IN PLACE: ${ahead.planned.length} of ${ahead.total} weeks are mapped out. Celebrate that briefly (they can see what's ahead), encourage them, and nudge one small next step (today's session or a look at next week). They're fluid: never guilt a miss or a change - changing the plan is normal and just a re-plan away.` : "No plan-ahead or re-plan suggestion right now.";
   return n.kind === "plan_ahead"
-    ? `SUGGEST PLANNING AHEAD: ${n.title}. Offer to draft them all (propose_program_weeks); don't do it until they say yes.`
+    ? `SUGGEST PLANNING AHEAD: ${n.title}. Offer to plan them all (propose_program_weeks); don't do it until they say yes.`
     : `SUGGEST A RE-PLAN: ${n.reasons.join("; ")}. Mention it briefly and offer to re-plan the later weeks (propose_program_weeks, mode replan); don't do it until they say yes.`;
 }
 
@@ -236,7 +264,7 @@ export function changedItemKeys(before: PlanItem[], after: PlanItem[]): Set<stri
 
 // ---------- what we ask the coach (one wording, used by the banner, the program page and the week page) ----------
 const span = (weeks: number[]) => (weeks.length === 1 ? `week ${weeks[0]}` : `weeks ${weeks[0]}-${weeks[weeks.length - 1]}`);
-export const planAheadPrompt = (p: Program, weeks: number[]) => `Plan ahead: draft every remaining week (${span(weeks)}) of my "${p.title}" program.`;
+export const planAheadPrompt = (p: Program, weeks: number[]) => `Plan ahead: plan every remaining week (${span(weeks)}) of my "${p.title}" program.`;
 export const replanPrompt = (p: Program, weeks: number[], reasons: string[] = []) =>
   `Re-plan the rest of my "${p.title}" program (${span(weeks)}) from what I've actually done.${reasons.length ? ` ${reasons.join(". ")}.` : ""}`;
-export const redraftPrompt = (p: Program, week: number, hasDraft: boolean) => `${hasDraft ? "Redraft" : "Draft"} week ${week} of my "${p.title}" program.`;
+export const redraftPrompt = (p: Program, week: number, hasDraft: boolean) => `${hasDraft ? "Rework" : "Plan"} week ${week} of my "${p.title}" program.`;
