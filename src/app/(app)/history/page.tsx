@@ -27,8 +27,8 @@ export default function History() {
   const prevCount = st.prevSessions ? everything.filter((x) => x.date >= prevStart && x.date < st.win.rangeStart).length : null;
   const sessionDelta = prevCount == null ? null : st.sess.length - prevCount;
   const dayNames = useMemo(() => { const m = new Map<string, string[]>(); for (const x of st.sess) m.set(x.date, [...(m.get(x.date) ?? []), x.what]); return m; }, [st.sess]);
-  const wk = weekStart(today);
-  const thisWeek = Array.from({ length: 7 }, (_, i) => addDays(wk, i));
+  // the last 7 days, today at the far right (a calendar week is empty on Monday)
+  const thisWeek = Array.from({ length: 7 }, (_, i) => addDays(today, i - 6));
   const activeDays = new Set(st.sess.map((x) => x.date)).size;
   const present = st.groupRows.map((g) => g.key);
   const inWin = sortedLog(data.log).filter((e) => e.date >= st.win.start && e.date <= st.win.end);
@@ -49,7 +49,7 @@ export default function History() {
         </SectionCard>
       )}
 
-      <SectionCard title="This week" aside={`${thisWeek.filter((d) => d <= today && everything.some((x) => x.date === d)).length} active days`}>
+      <SectionCard title="Last 7 days" aside={`${thisWeek.filter((d) => d <= today && everything.some((x) => x.date === d)).length} active days`}>
         <div className="weekstrip">
           {thisWeek.map((d) => {
             const gs = everything.filter((x) => x.date === d);
@@ -82,7 +82,7 @@ export default function History() {
 
       <div className="grid2">
         <SectionCard title={`Sessions per ${st.bucket}`} aside="by activity">
-          <StackedBars series={st.series} bucket={st.bucket} currentStart={wk} />
+          <StackedBars series={st.series} bucket={st.bucket} currentStart={weekStart(today)} />
           <TypeLegend keys={present} />
           <p className="note m0">
             {st.variety} different {st.variety === 1 ? "activity" : "activities"} in this range{st.top ? `; ${st.top.label} is ${st.top.pct}% of your sessions` : ""}.

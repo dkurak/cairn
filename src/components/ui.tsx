@@ -32,15 +32,28 @@ export function AskCoachButton({ text, send = false, children = "Ask coach", pri
 }
 
 /** Page title row: h1, then the page's one control (and optionally the coach button). */
+/** Tell the top bar what page this is and what its Ask coach button should suggest. */
+export function usePageMeta(title?: string, coach?: string) {
+  const { setPage } = useApp();
+  useEffect(() => {
+    setPage({ title, coach });
+    return () => setPage({});
+  }, [title, coach, setPage]);
+}
+
+/** The page's title lives in the top bar and Ask coach is the top bar's button, so this only draws a row when there is a back link or controls. */
 export function PageHeader({ title, back, coach, children }: { title: ReactNode; back?: ReactNode; coach?: { text: string; send?: boolean; label?: string }; children?: ReactNode }) {
+  usePageMeta(typeof title === "string" ? title : undefined, coach?.text);
   return (
-    <div className="page-head">
-      <div className="head-left">{back}<h1>{title}</h1></div>
-      <div className="row nowrap">
-        {children}
-        {coach && <AskCoachButton text={coach.text} send={coach.send}>{coach.label ?? "Ask coach"}</AskCoachButton>}
-      </div>
-    </div>
+    <>
+      <h1 className="sr-only">{title}</h1>
+      {(back || children) && (
+        <div className="page-head">
+          <div className="head-left">{back}</div>
+          <div className="row nowrap">{children}</div>
+        </div>
+      )}
+    </>
   );
 }
 

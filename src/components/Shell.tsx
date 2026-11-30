@@ -3,6 +3,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { useApp } from "./AppProvider";
+import Logo from "./Logo";
 import { setTravel } from "@/lib/actions";
 import { optTravel } from "@/lib/optimistic";
 import PullToRefresh from "./PullToRefresh";
@@ -26,7 +27,7 @@ const TABS = [
 
 export default function Shell({ children }: { children: React.ReactNode }) {
   const path = usePathname();
-  const { data, sb, run, openTravel, status, coachOpen, setCoachOpen } = useApp();
+  const { data, sb, run, openTravel, status, coachOpen, setCoachOpen, askCoach, page } = useApp();
   const { state, profile } = data;
   const [menu, setMenu] = useState(false);
   // hover the three lines to peek at the menu (overlays the page); click to pin it open (pushes the page)
@@ -66,15 +67,16 @@ export default function Shell({ children }: { children: React.ReactNode }) {
       <header className="topbar">
         <div className="brandrow">
           <button className="hamburger" aria-label={menu ? "Close menu" : "Open menu"} aria-expanded={menu} onMouseEnter={hoverOn} onMouseLeave={hoverOff} onClick={() => { setPeek(false); toggleMenu(!menu); }}>
-            <svg viewBox="0 0 64 64" aria-hidden="true" className="logomark"><rect width="64" height="64" rx="14" fill="#1d6a86" /><ellipse cx="31" cy="50.2" rx="21" ry="8.5" fill="#14566e" /><ellipse cx="31" cy="49" rx="21" ry="8.5" fill="#cfe3ea" /><ellipse cx="33" cy="37.7" rx="16" ry="7" fill="#14566e" /><ellipse cx="33" cy="36.5" rx="16" ry="7" fill="#e8f2f5" /><ellipse cx="31" cy="26.2" rx="11.5" ry="5.8" fill="#14566e" /><ellipse cx="31" cy="25" rx="11.5" ry="5.8" fill="#fff" /><ellipse cx="32.5" cy="16.7" rx="6.5" ry="4.4" fill="#14566e" /><ellipse cx="32.5" cy="15.5" rx="6.5" ry="4.4" fill="#f7b955" /></svg>
+            <Logo size={34} />
           </button>
-          <span className="brand">Cairn</span>
+          <span className="phonelogo"><Logo size={28} /></span>
+          <span className="brand pagetitle">{page.title ?? "Cairn"}</span>
         </div>
         <div className="right">
-          <div className="seg" role="group" aria-label="Where are you training?">
-            <button aria-pressed={!state.travel} onClick={() => state.travel && run(() => setTravel(sb, state, false), undefined, optTravel(false))}>At home</button>
-            <button aria-pressed={state.travel} onClick={() => !state.travel && openTravel()}>Traveling</button>
-          </div>
+          <button className="coachtop" aria-expanded={coachOpen} aria-label="Ask coach" onClick={() => (coachOpen ? setCoachOpen(false) : page.coach ? askCoach(page.coach, false) : setCoachOpen(true))}>
+            {ICONS.coach}<span>Ask coach</span>
+          </button>
+          <ModeMenu />
           <Link href="/account" className="avatar" aria-label="Account" title={profile.display_name}>{initial}</Link>
         </div>
       </header>
@@ -102,6 +104,42 @@ export default function Shell({ children }: { children: React.ReactNode }) {
           ))}
         </nav>
       </aside>
+    </div>
+  );
+}
+
+/** Home or traveling: a quiet chip that opens a short explanation, instead of two loud buttons. */
+function ModeMenu() {
+  const { data, sb, run, openTravel } = useApp();
+  const travel = data.state.travel;
+  const [open, setOpen] = useState(false);
+  const box = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!open) return;
+    const away = (e: MouseEvent) => { if (!box.current?.contains(e.target as Node)) setOpen(false); };
+    const esc = (e: KeyboardEvent) => { if (e.key === "Escape") setOpen(false); };
+    document.addEventListener("mousedown", away);
+    document.addEventListener("keydown", esc);
+    return () => { document.removeEventListener("mousedown", away); document.removeEventListener("keydown", esc); };
+  }, [open]);
+  const pick = (t: boolean) => {
+    setOpen(false);
+    if (t === travel) return;
+    if (t) openTravel(); else void run(() => setTravel(sb, data.state, false), undefined, optTravel(false));
+  };
+  return (
+    <div className="modemenu" ref={box}>
+      <button className={`modechip${travel ? " away" : ""}`} aria-expanded={open} aria-haspopup="true" onClick={() => setOpen(!open)} title="Where you're training">
+        <span aria-hidden="true">{travel ? "✈" : "⌂"}</span><span className="modelabel">{travel ? "Traveling" : "Home"}</span>
+      </button>
+      {open && (
+        <div className="modepop" role="dialog" aria-label="Where are you training?">
+          <strong>Where are you training?</strong>
+          <button className={`modeopt${!travel ? " on" : ""}`} onClick={() => pick(false)}><b>At home</b><span>Your home plan: the week you built, with your usual setup.</span></button>
+          <button className={`modeopt${travel ? " on" : ""}`} onClick={() => pick(true)}><b>Traveling</b><span>Hotel-room workouts for the trip. Asks a couple of questions so the coach can set it up.</span></button>
+          <span className="note">Switching never erases anything. Your home plan keeps its place while you're away, and coming back picks up where you left off.</span>
+        </div>
+      )}
     </div>
   );
 }

@@ -17,7 +17,7 @@ flowchart TD
   cb["/auth/callback"] -.-> shell
 
   subgraph shell["App shell (every screen)"]
-    top["Top bar: menu, title, At home / Traveling, avatar"]
+    top["Top bar: logo (menu), page title, Ask coach, Home / Traveling chip, avatar"]
     nav["Phone: 6 bottom tabs<br/>Laptop: slide-out menu"]
     coach["Coach pane (right, global)"]
     sheets["Sheets: Log, Travel"]
@@ -217,3 +217,4 @@ Still open:
 - 2026-11-29: Sign-ups closed behind a "Coming soon" card (`NEXT_PUBLIC_SIGNUPS_OPEN`); guest pages and sign-in stay.
 - 2026-11-29: Ops scripts (`scripts/ops/`): apply migrations, change Supabase Auth settings and Vercel env vars from the terminal; migrate workflow on merge to main.
 - 2026-11-30: Workout cards end with one footer (`cardfoot`): "Change this workout with the coach" (opens the coach with suggestion pills, nothing sent - `suggestCoach`) and "Or log:" shortcuts; a day that already has entries says "+ Log more" instead of a big button.
+- 2026-11-30: Top bar: the page title replaces the "Cairn" wordmark, **Ask coach** is a top-bar button on every page (opens the coach with that page's suggestion as a tappable pill - `usePageMeta` / `PageHeader` register it; the per-page Ask coach buttons and title rows are gone), and Home / Traveling is a quiet chip that opens a short explanation (`ModeMenu` in `Shell.tsx`). History's "This week" is now "Last 7 days" with today at the far right.
