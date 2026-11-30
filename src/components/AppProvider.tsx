@@ -12,6 +12,7 @@ import LogSheet, { type SheetSpec } from "./LogSheet";
 import TravelSheet from "./TravelSheet";
 import CoachDrawer from "./CoachDrawer";
 
+export type PageMeta = { title?: string; coach?: string };
 type Outbox = { id: number; text: string; send: boolean; hints?: string[] } | null;
 type Ctx = {
   data: AppData;
@@ -29,6 +30,9 @@ type Ctx = {
   askCoach: (text: string, send?: boolean) => void;
   /** Open the coach with a few suggestion pills (tap one to ask). Nothing is sent. */
   suggestCoach: (hints: string[]) => void;
+  /** what the current page is called (shown in the top bar) and what its Ask coach button should suggest */
+  page: PageMeta;
+  setPage: (p: PageMeta) => void;
   coachOpen: boolean;
   setCoachOpen: (o: boolean) => void;
   outbox: Outbox;
@@ -54,6 +58,7 @@ export default function AppProvider({ initial, children }: { initial: AppData; c
   const [travelSheet, setTravelSheet] = useState(false);
   const [outbox, setOutbox] = useState<Outbox>(null);
   const [coachOpen, setCoachOpen] = useState(false);
+  const [page, setPage] = useState<PageMeta>({});
   const uid = initial.state.user_id;
   const today = todayISO();
 
@@ -186,7 +191,7 @@ export default function AppProvider({ initial, children }: { initial: AppData; c
       .then((ok) => ok && setStatus(`Week ${due.week} of ${due.program.title} started - it's your plan now.`));
   }, [data, today, run, sb]);
 
-  const value: Ctx = { data, sb, uid, today, status, setStatus, run, openLog: setSheet, openTravel, saveProposal, askCoach, suggestCoach, coachOpen, setCoachOpen, outbox, clearOutbox: () => setOutbox(null) };
+  const value: Ctx = { data, sb, uid, today, status, setStatus, run, openLog: setSheet, openTravel, saveProposal, askCoach, suggestCoach, page, setPage, coachOpen, setCoachOpen, outbox, clearOutbox: () => setOutbox(null) };
 
   return (
     <AppCtx.Provider value={value}>

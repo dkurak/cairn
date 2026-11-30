@@ -718,3 +718,23 @@ button.pill, a.pill { padding: 6px 14px; min-height: 0; height: auto; line-heigh
 .ptr .spin { animation: ptrspin .8s linear infinite; }
 @keyframes ptrspin { to { transform: rotate(360deg); } }
 @media (prefers-reduced-motion: reduce) { .ptr .spin { animation-duration: 2s; } }
+
+/* top bar: page title, Ask coach, quiet home/traveling chip */
+.brandrow { min-width: 0; flex: 1; }
+.brand.pagetitle { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.phonelogo { display: inline-flex; }
+@media (min-width: 900px) { .phonelogo { display: none; } }
+.topbar .right { flex: none; }
+.coachtop { display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px; border-radius: 999px; font-size: .9rem; font-weight: 600; background: var(--surface); }
+.coachtop svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.coachtop[aria-expanded="true"] { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
+@media (max-width: 560px) { .coachtop span { display: none; } .coachtop { padding: 7px 9px; } }
+.modemenu { position: relative; }
+.modechip { display: inline-flex; align-items: center; gap: 5px; padding: 5px 10px; border-radius: 999px; font-size: .85rem; font-weight: 600; background: transparent; color: var(--muted); border: 1px solid var(--line); }
+.modechip.away { color: var(--accent); border-color: var(--accent); }
+@media (max-width: 400px) { .modelabel { display: none; } }
+.modepop { position: absolute; right: 0; top: calc(100% + 8px); width: min(320px, 86vw); z-index: 30; display: grid; gap: 8px; padding: 14px; background: var(--surface); border: 1px solid var(--line); border-radius: 14px; box-shadow: 0 10px 30px rgba(10, 20, 25, .18); }
+.modeopt { display: grid; gap: 2px; text-align: left; padding: 10px 12px; border-radius: 10px; background: var(--bg); border: 1px solid var(--line); font: inherit; color: var(--ink); }
+.modeopt span { color: var(--muted); font-size: .85rem; }
+.modeopt.on { border: 2px solid var(--accent); }
+.modepop .note { font-size: .85rem; }

@@ -10,7 +10,7 @@ import RecentList from "./RecentList";
 import FeelPill, { VertPill } from "./FeelPill";
 import ProgramNudge from "./ProgramNudge";
 import ProgramAhead from "./ProgramAhead";
-import { LogShortcuts, PainChip as Chip, SectionCard } from "./ui";
+import { LogShortcuts, PainChip as Chip, SectionCard, usePageMeta } from "./ui";
 import { parseISO as parse, weekday as dow, shortDate as md } from "@/lib/format";
 import { deleteEntry, setPhase, skipUpNext, startNextWeek, updateEntry } from "@/lib/actions";
 import { firstTrackedDay } from "@/lib/stats";
@@ -141,6 +141,7 @@ export default function DayView({ date }: { date: string }) {
       <LogShortcuts inline />
     </div>
   );
+  usePageMeta("Today", isToday ? "What should I focus on today?" : `Can we talk about ${parse(date).toLocaleDateString(undefined, { weekday: "long", month: "short", day: "numeric" })}?`);
   const head = isToday ? "Today" : parse(date).toLocaleDateString(undefined, { weekday: "short", month: "short", day: "numeric" }); // "Mon, Nov 30": keeps the header on one line
 
   return (
@@ -152,7 +153,6 @@ export default function DayView({ date }: { date: string }) {
           <Link href={hrefFor(addDays(date, 1))} className="iconlink" aria-label="Next day">›</Link>
           {!isToday && <Link href="/" className="ml-6">Today</Link>}
         </div>
-        <button className="askbtn" onClick={() => askCoach(isToday ? "What should I focus on today?" : `Can we talk about ${head}? `, false)}>Ask coach</button>
       </div>
 
       <nav className="strip" ref={stripRef} aria-label="Days">
