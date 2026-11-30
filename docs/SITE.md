@@ -4,7 +4,7 @@
 > an API route or a database migration updates this file in the same change. Add a line to the
 > [Changelog](#9-changelog) at the bottom. (The rule is also in `CLAUDE.md`, so cloud sessions follow it too.)
 
-As of 2026-11-28, migrations 0001-0013. (0011 `coach_threads`: without it the coach is one long chat, as before.) (0008 `program_weeks` and 0009 draft weeks + week versions must be applied in Supabase for planning ahead; without them the app falls back to the old behavior and the program pages say so.)
+As of 2026-11-28, migrations 0001-0014. (0011 `coach_threads`: without it the coach is one long chat, as before.) (0008 `program_weeks` and 0009 draft weeks + week versions must be applied in Supabase for planning ahead; without them the app falls back to the old behavior and the program pages say so.)
 
 ---
 
@@ -69,6 +69,8 @@ Same layout for past, today and future; only the contents change. Future days gr
 | Up next (calm-down / plan item / no plan / week done) | `DayView` | today |
 | Done card (what was logged, rundown) | `DayView` | past days |
 | Planned card (disabled Done / Skip, rundown) | `DayView` | future days |
+| Trips card (`Trips.tsx`: upcoming/past trips, add/edit/delete, "Plan around it") | `Trips` | plan, under Programs |
+| Trip-started banner (offers travel mode, never switches by itself) | `TripBanner` in `Trips.tsx` | today, above the program banner |
 | Program week banner ("Use the draft" / "Adjust it first" / "Build this week") | `ProgramWeekBanner` in `Programs.tsx` | today (full width, right under the day strip) |
 | Plan-ahead / re-plan suggestion (reasons, button to the coach, "Not now") | `ProgramNudge.tsx` | today |
 | "You're set" tile: weeks mapped out (dots) + a peek at the next week | `ProgramAhead.tsx` | today, when a plan is in place and no suggestion is showing |
@@ -218,3 +220,4 @@ Still open:
 - 2026-11-29: Ops scripts (`scripts/ops/`): apply migrations, change Supabase Auth settings and Vercel env vars from the terminal; migrate workflow on merge to main.
 - 2026-11-30: Workout cards end with one footer (`cardfoot`): "Change this workout with the coach" (opens the coach with suggestion pills, nothing sent - `suggestCoach`) and "Or log:" shortcuts; a day that already has entries says "+ Log more" instead of a big button.
 - 2026-11-30: Top bar: the page title replaces the "Cairn" wordmark, **Ask coach** is a top-bar button on every page (opens the coach with that page's suggestion as a tappable pill - `usePageMeta` / `PageHeader` register it; the per-page Ask coach buttons and title rows are gone), and Home / Traveling is a quiet chip that opens a short explanation (`ModeMenu` in `Shell.tsx`). History's "This week" is now "Last 7 days" with today at the far right.
+- 2026-11-30: Trips (migration 0014): plan trips ahead (place, dates, gym or not, jogging); Plan page card with "Plan around it" (asks the coach to adapt the program weeks the trip touches), Today banner when one starts (offers travel mode), a plane marker on trip days in the day strip, `add_trip` coach tool, and trips in the coach's context (`lib/trips.ts`).
