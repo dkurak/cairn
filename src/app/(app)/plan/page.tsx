@@ -1,4 +1,5 @@
 "use client";
+import Trips from "@/components/Trips";
 import Link from "next/link";
 import { useApp } from "@/components/AppProvider";
 import ProgramNudge from "@/components/ProgramNudge";
@@ -31,6 +32,7 @@ export default function Plan() {
       <ProgramNudge />
       <ProgramAhead />
       <Programs />
+      <Trips />
 
       <div className="two">
         <SectionCard

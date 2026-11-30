@@ -10,6 +10,8 @@ import RecentList from "./RecentList";
 import FeelPill, { VertPill } from "./FeelPill";
 import ProgramNudge from "./ProgramNudge";
 import ProgramAhead from "./ProgramAhead";
+import { TripBanner } from "./Trips";
+import { gearLabel, tripOn } from "@/lib/trips";
 import { LogShortcuts, PainChip as Chip, SectionCard, usePageMeta } from "./ui";
 import { parseISO as parse, weekday as dow, shortDate as md } from "@/lib/format";
 import { deleteEntry, setPhase, skipUpNext, startNextWeek, updateEntry } from "@/lib/actions";
@@ -157,20 +159,25 @@ export default function DayView({ date }: { date: string }) {
 
       <nav className="strip" ref={stripRef} aria-label="Days">
         {window7.map((d) => (
-          <Link key={d} href={hrefFor(d)} className={`${goalOn(d) ? "goal" : ""} ${d === date ? "sel" : ""} ${d === today ? "istoday" : ""} ${d < today ? "past" : ""} ${trained(d) ? "done" : ""} k-${kindOf(d)}`} aria-current={d === date ? "date" : undefined}>
+          <Link key={d} href={hrefFor(d)} className={`${tripOn(data.trips, d) ? "trip " : ""}${goalOn(d) ? "goal" : ""} ${d === date ? "sel" : ""} ${d === today ? "istoday" : ""} ${d < today ? "past" : ""} ${trained(d) ? "done" : ""} k-${kindOf(d)}`} aria-current={d === date ? "date" : undefined}>
             <span className="d">{d === today ? "Today" : dow(d)}</span>
             <span className="dn">{parse(d).getDate()}</span>
-            <span className="w">{caption(d)}</span>
+            <span className="w">{tripOn(data.trips, d) ? "✈ " : ""}{caption(d)}</span>
           </Link>
         ))}
       </nav>
 
       {isToday && (
         <div className="stack">
+          <TripBanner />
           <ProgramWeekBanner />
           <ProgramNudge />
           <ProgramAhead />
         </div>
+      )}
+
+      {tripOn(data.trips, date) && (
+        <div className="note tripnote">✈ {tripOn(data.trips, date)!.place || "Trip"} ({gearLabel(tripOn(data.trips, date)!)}){date >= today ? " - ask the coach to adapt this day if it needs it." : ""}</div>
       )}
 
       <div className="two">

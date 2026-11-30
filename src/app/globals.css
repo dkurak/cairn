@@ -738,3 +738,10 @@ button.pill, a.pill { padding: 6px 14px; min-height: 0; height: auto; line-heigh
 .modeopt span { color: var(--muted); font-size: .85rem; }
 .modeopt.on { border: 2px solid var(--accent); }
 .modepop .note { font-size: .85rem; }
+
+/* trips */
+.tripsl li { display: flex; justify-content: space-between; gap: 10px; align-items: center; flex-wrap: wrap; }
+.tripform { padding-top: 6px; border-top: 1px solid var(--line); }
+.tripform .lbl { font-weight: 600; font-size: .9rem; }
+.strip a.trip:not(.sel) { background: color-mix(in srgb, var(--accent) 7%, var(--surface)); }
+.tripnote { padding: 2px 4px; }

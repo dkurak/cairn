@@ -7,6 +7,7 @@ import type { PlanProposal, ProgramProposal, ProgramWeeksProposal, Proposal, Wor
 import { nudgeLine, programAhead, programHealth, programNudge, storedWeek } from "@/lib/programWeeks";
 import { digest, digestLine } from "@/lib/review";
 import { profileLine } from "@/lib/profile";
+import { tripsLine } from "@/lib/trips";
 import { activeProgram, needsNewWeek, programLine, programPosition } from "@/lib/programs";
 import { parseCriteria, parsePhases, parsePrefs, programChanges } from "@/lib/programInput";
 import { isGarminExercise, patchSteps, type GarminHint, type GarminStep } from "@/lib/garmin/steps";
@@ -73,6 +74,7 @@ Phase: ${state.phase}. Week ${state.week}. Done: ${JSON.stringify(doneMap(state)
 Up next: ${n.type === "item" || n.type === "calm" ? `${n.item.key} ${n.item.title}` : n.type === "empty" ? "no plan yet" : "week complete"}. Details: ${JSON.stringify(upNextWorkouts)}
 Recent log (newest first): ${JSON.stringify(recent)}
 ${profileLine(profile, data.weights, todayISO())}
+${tripsLine(data.trips, todayISO(), activeProgram(data))}
 Goals: ${profile.goals ? `"${profile.goals}" (set ${profile.goals_updated_at?.slice(0, 10) ?? "earlier"})` : "NOT SET YET - infer them from the log and ask them to confirm."}
 Goal programs (one active drives the weekly plan; the rest are a bank): ${data.programs.length ? "\n- " + data.programs.map((p) => programLine(p, data)).join("\n- ") : "none yet"}
 ${(() => {
@@ -318,6 +320,11 @@ const TOOLS: Anthropic.Tool[] = [
     input_schema: { type: "object", properties: { goals: { type: "string" } }, required: ["goals"] },
   },
   {
+    name: "add_trip",
+    description: "Save a trip they have planned (dates, place, whether they will have a gym, whether they want more jogging). Use when they mention going somewhere. After saving, if it touches their program weeks, offer to adapt those weeks (propose_program_weeks) for what they will have.",
+    input_schema: { type: "object", properties: { place: { type: "string" }, start_date: { type: "string", description: "yyyy-mm-dd" }, end_date: { type: "string", description: "yyyy-mm-dd" }, gear: { type: "string", enum: ["gym", "bodyweight"] }, jog: { type: "boolean" }, notes: { type: "string" } }, required: ["start_date", "end_date"] },
+  },
+  {
     name: "log_weight",
     description: "Record their body weight in pounds (today unless a date is given), and optionally update their target weight or interests. Use when they tell you their weight, a target, or what they enjoy.",
     input_schema: { type: "object", properties: { weight_lb: { type: "number" }, date: { type: "string", description: "yyyy-mm-dd, default today" }, target_weight_lb: { type: "number" }, interests: { type: "string", description: "replaces their interests; keep what was there if still true" } } },
@@ -538,6 +545,15 @@ export async function POST(req: Request) {
       case "set_goals": {
         await setGoals(sb, userId!, String(i.goals ?? ""));
         actions.push("Goals saved");
+        return { ok: true };
+      }
+      case "add_trip": {
+        const iso = /^\d{4}-\d{2}-\d{2}$/;
+        const a = String(i.start_date ?? ""), b = String(i.end_date ?? "");
+        if (!iso.test(a) || !iso.test(b) || b < a) return { ok: false, reason: "need a start and end date (yyyy-mm-dd), end not before start" };
+        const { error } = await sb.from("trips").insert({ user_id: userId!, place: String(i.place ?? "").slice(0, 80), start_date: a, end_date: b, gear: i.gear === "gym" ? "gym" : "bodyweight", jog: !!i.jog, notes: String(i.notes ?? "").slice(0, 300) });
+        if (error) return { ok: false, reason: "Trips need a database update (migration 0014)." };
+        actions.push(`Trip saved: ${String(i.place ?? "trip")} ${a} to ${b}`);
         return { ok: true };
       }
       case "log_weight": {

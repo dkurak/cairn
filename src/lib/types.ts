@@ -147,6 +147,7 @@ export type Profile = {
   /** migration 0013 */
   birth_date?: string | null; height_in?: number | null; target_weight_lb?: number | null; interests?: string;
 };
+export type Trip = { id: string; place: string; start_date: string; end_date: string; gear: "gym" | "bodyweight"; jog: boolean; notes: string };
 export type WeightEntry = { id: string; date: string; weight_lb: number };
 
 /** One week of a program as it was planned (0008). */
@@ -164,6 +165,7 @@ export type Activity = { id: string; date: string; name: string; seconds: number
 export type AppData = {
   profile: Profile;
   weights: WeightEntry[];
+  trips: Trip[];
   workouts: Workout[];
   plans: Plan[];
   state: PlanState;
