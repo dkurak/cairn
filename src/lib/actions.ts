@@ -42,7 +42,7 @@ export async function loadAll(sb: SupabaseClient, userId: string): Promise<AppDa
   // drafts and revisions need 0009: probe for the status column
   const weekPlans = await sb.from("program_weeks").select("status").limit(1);
   // imported watch activities need migration 0010
-  const activities = await sb.from("activities").select("id, date, name, seconds, log_entry_id").eq("user_id", userId).order("date", { ascending: false }).limit(5000);
+  const activities = await sb.from("activities").select("id, external_id, date, name, seconds, log_entry_id, avg_hr, max_hr, calories, meters, ascent_m").eq("user_id", userId).order("date", { ascending: false }).limit(5000);
   if (!goals.error && goals.data) Object.assign(profile.data as object, goals.data);
   // the personal profile and weight history need migration 0013
   const about = await sb.from("profiles").select("birth_date, height_in, target_weight_lb, interests").eq("id", userId).single();

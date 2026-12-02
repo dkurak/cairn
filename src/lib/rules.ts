@@ -190,10 +190,18 @@ export function planCatchUp(data: Pick<AppData, "plans" | "state" | "log" | "wor
     const e = data.log.find((x) => !used.has(x.id) && x.date === d && itemMatches(it, x.what, data.workouts, data.log));
     if (e) used.add(e.id);
   }
+  const adds: Record<string, string> = {};
+  // a day marked skipped that turns out done after all (e.g. imported from the watch later): tick it, as long as the
+  // session fits that day and came before the next item that was done
+  plan.items.forEach((it, i) => {
+    if (done[it.key] !== "skipped") return;
+    const limit = plan.items.slice(i + 1).map((x) => done[x.key]).find((v) => v && v !== "skipped") ?? today;
+    const e = data.log.find((x) => !used.has(x.id) && x.date <= limit && dayFits(it, x.date, since) && itemMatches(it, x.what, data.workouts, data.log));
+    if (e) { used.add(e.id); done[it.key] = adds[it.key] = e.date; }
+  });
   const logs = data.log
     .filter((e) => !used.has(e.id) && e.date >= addDays(since, -6) && e.date <= today && (e.kind === "workout" || e.kind === "tour" || e.kind === "rest"))
     .sort((a, b) => (a.date === b.date ? (a.created_at < b.created_at ? -1 : 1) : a.date < b.date ? -1 : 1));
-  const adds: Record<string, string> = {};
   for (const e of logs) {
     const m = matchAhead(plan.items, done, [e.what], data.workouts, data.log, (it) => dayFits(it, e.date, since));
     if (!m) continue;

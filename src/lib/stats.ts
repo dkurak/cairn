@@ -139,7 +139,7 @@ export function allSessions(data: AppData): Sess[] {
   const out: Sess[] = data.log.filter(isSession).map((e) => ({ id: e.id, date: e.date, what: e.what, group: groupOf(e, data.workouts), vert: e.kind === "tour" ? e.vert_ft ?? 0 : 0, miles: milesIn(e.notes ?? ""), fromWatch: (e.notes ?? "").startsWith("Garmin"), entry: e }));
   const gymDays = new Set(out.filter((x) => x.group === "gym").map((x) => x.date));
   for (const a of data.activities ?? []) {
-    if (a.name !== "Strength" || gymDays.has(a.date)) continue;
+    if (a.name !== "Strength" || a.log_entry_id || gymDays.has(a.date)) continue; // linked to a log entry: already counted
     gymDays.add(a.date); // two watch sessions on one day count once
     out.push({ id: `act-${a.id}`, date: a.date, what: "Gym session", group: "gym", vert: 0, miles: 0, fromWatch: true });
   }

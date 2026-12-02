@@ -81,6 +81,7 @@ Owner/admin: Dave. Other users (family, friends) can sign up and log their own w
   - unique serial_number and time_created per file, or the watch overwrites
   - only wrap a step in a repeat when sets > 1
   - workout name <= 20 chars
+- Watch activities in: copy the watch's .fit files into `data/garmin-watch/` (git-ignored), `npm run garmin:import` (dry run, only what's new) then `-- --apply`. Matching in `src/lib/garmin/reconcile.ts`; Claude Code skill `import-watch`. Tests: `npm run test:watch`.
 - Later: push workouts to Garmin Connect (python-garminconnect, unofficial) and pull completed activities in for a review view Dave likes better than Garmin Connect.
 
 ## Style
