@@ -54,6 +54,8 @@ export type Plan = {
   /** the goal program week this plan was written for (migration 0007) */
   program_id?: string | null;
   program_week?: number | null;
+  /** when the plan was last saved (logs from then on count toward it) */
+  updated_at?: string;
 };
 
 /** `focus` = the goal in a sentence; `outcome` = how you should feel coming out of it. */

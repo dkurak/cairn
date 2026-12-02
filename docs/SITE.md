@@ -200,6 +200,7 @@ Still open:
 - 2026-11-28: Day strip fits the screen (no sideways scroll) and swiping it left/right changes week, same as the arrows.
 - 2026-11-28: Day strip and future days show the drafted weeks' plan for later program weeks (by weekday), not just the rest of the live plan.
 - 2026-11-28: Future days show drafted weeks in travel mode too (they were hidden while traveling).
+- 2026-12-02: Plans no longer get stuck on a missed day: a logged session ticks the first matching item among the next 3 (passed-over items = skipped), and on load `planCatchUp` applies sessions logged since the plan was saved (`AppProvider`). Matching also knows plan titles and activity keywords (run, bike, hike, swim, walk, ski, stair).
 - 2026-11-29: History: removed the "Tracking started ..., so that's where this view begins" note; the Sessions tile already says "since <date>".
 - 2026-11-29: History "per week" averages over the weeks the range actually covers (`Window.spanWeeks`): with under a year of history, Year (and Quarter) match Max instead of dividing by 52 (13). "vs the weeks before" still compares full ranges. Tests in `scripts/test-stats.mts`.
 - 2026-11-29: Day header link is just "Today" and the day reads "Mon, Nov 30", so the header stays on one line. Pull to refresh with a spinner in the home-screen app (`PullToRefresh`).
