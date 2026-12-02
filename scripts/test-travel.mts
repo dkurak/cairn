@@ -1,7 +1,7 @@
 // Checks for travel on/off continuity and "logging what's up next counts": npm run test:travel
 import assert from "node:assert/strict";
 import { canResumeTravel, creditUpNext, restartTravelSet, setTravel } from "../src/lib/actions.ts";
-import { todayISO, addDays, upNext, planCatchUp, matchAhead } from "../src/lib/rules.ts";
+import { todayISO, addDays, upNext, planCatchUp, matchAhead, dayFits } from "../src/lib/rules.ts";
 import { weekToStart } from "../src/lib/programWeeks.ts";
 
 // a fake Supabase that applies plan_state updates to an object
@@ -117,5 +117,21 @@ await test("logging Thursday's TRV1 through the app ticks it and skips the misse
   const title = await creditUpNext(db, tripData({ ...db.state.travel_done }, []), ["TRV1 Hotel Hip"], "2026-12-03");
   assert.equal(title, "TRV1 Hotel Hip");
   assert.deepEqual([db.state.travel_done.p5, db.state.travel_done.p6], ["skipped", "2026-12-03"]);
+});
+await test("a plan saved midweek that lists the days already done: they count (Dave, Dec 2)", () => {
+  const savedToday = (log: any[]): any => ({ ...tripData({}, log), plans: [{ id: "tp", owner_id: "u", name: "Travel", kind: "travel", items: trip, updated_at: "2026-12-02T17:00:00Z" }] });
+  const week = [logged("2026-11-28", "TRV2 Rings", "t2"), logged("2026-11-29", "Easy run 20-30 min", null), ...sunToTue.slice(1)];
+  const marks = planCatchUp(savedToday(week), "2026-12-02");
+  assert.deepEqual(marks, { p1: "2026-11-28", p2: "2026-11-29", p3: "2026-11-30", p4: "2026-12-01" });
+  assert.equal((upNext({ ...savedToday(week), state: { ...savedToday(week).state, travel_done: marks } }) as any).item.title, "Stairwell repeats 15-35 min");
+});
+await test("day labels keep old sessions off the wrong day", () => {
+  const sat = trip[0], hotel = { ...trip[0], day: "Hotel" }, dated = trip[7]; // "Sat", "Hotel", "Sat 12/5"
+  assert.equal(dayFits(sat, "2026-11-28", "2026-12-02"), true);   // last Saturday
+  assert.equal(dayFits(sat, "2026-11-21", "2026-12-02"), false);  // a Saturday more than a week before the save
+  assert.equal(dayFits(sat, "2026-11-29", "2026-12-02"), false);  // a Sunday
+  assert.equal(dayFits(hotel, "2026-11-28", "2026-12-02"), false); // no day: only from the save on
+  assert.equal(dayFits(dated, "2026-12-05", "2026-12-02"), true);
+  assert.equal(dayFits(dated, "2026-11-28", "2026-12-02"), false);
 });
 console.log(`${n} passed`);
