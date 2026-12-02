@@ -745,3 +745,14 @@ button.pill, a.pill { padding: 6px 14px; min-height: 0; height: auto; line-heigh
 .tripform .lbl { font-weight: 600; font-size: .9rem; }
 .strip a.trip:not(.sel) { background: color-mix(in srgb, var(--accent) 7%, var(--surface)); }
 .tripnote { padding: 2px 4px; }
+
+/* the drawer's one column must never grow past the drawer (long pills were pushing the text off screen) */
+.coach-drawer { grid-template-columns: minmax(0, 1fr); }
+.coach-drawer > *, .coach-drawer .chat-page > * { min-width: 0; }
+.coach-drawer .msg { overflow-wrap: anywhere; }
+.starters.hinting { flex-wrap: wrap; overflow: visible; }
+.starters.hinting button { white-space: normal; text-align: left; }
+.chat-form { align-items: flex-end; }
+.chat-form .autotext { flex: 1; min-width: 0; font: inherit; line-height: 1.35; color: var(--ink); background: var(--bg); border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; resize: none; max-height: min(220px, 30dvh); overflow-y: auto; }
+.resume { display: grid; gap: 2px; justify-self: stretch; text-align: left; padding: 10px 12px; border-radius: 12px; background: var(--surface); border: 1px dashed var(--line); font: inherit; color: var(--ink); }
+.resume strong { color: var(--accent); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

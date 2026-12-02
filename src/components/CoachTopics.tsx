@@ -5,6 +5,7 @@ import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "rea
 import { useApp } from "./AppProvider";
 import { Rich } from "./Chat";
 import ProposalCard from "./ProposalCard";
+import AutoTextarea from "./AutoTextarea";
 import { ConfirmButton, PageHeader, SectionCard } from "./ui";
 import type { CoachRow, CoachTopic } from "@/lib/types";
 
@@ -213,7 +214,7 @@ export default function CoachTopics() {
               </div>
               {sel !== NONE && (
                 <form className="chat-form" onSubmit={(e) => { e.preventDefault(); void send(); }}>
-                  <input value={text} onChange={(e) => setText(e.target.value)} autoComplete="off" placeholder={`Continue in "${current?.title ?? "this topic"}"…`} aria-label="Message the coach in this topic" />
+                  <AutoTextarea value={text} onChange={(e) => setText(e.target.value)} placeholder={`Continue in "${current?.title ?? "this topic"}"…`} aria-label="Message the coach in this topic" />
                   <button type="submit" disabled={sending}>Send</button>
                 </form>
               )}

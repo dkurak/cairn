@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { useApp } from "./AppProvider";
 import { defaultWorkoutName } from "@/lib/rules";
 import ProposalCard from "./ProposalCard";
+import AutoTextarea from "./AutoTextarea";
 import { useDictation, useSpeech } from "./voice";
 import type { CoachRow, CoachThread } from "@/lib/types";
 
@@ -28,6 +29,12 @@ const STARTERS: { label: string; text: string; send: boolean }[] = [
   { label: "My goals", text: "I want to talk about my goals.", send: true },
 ];
 
+// After this long without a message the coach opens on a fresh chat (the old one is one tap away).
+const STALE_MS = 8 * 3600_000;
+// A button that brings its own topic ("Change this workout") starts fresh sooner: it's a new subject.
+const NEW_SUBJECT_MS = 3600_000;
+const olderThan = (iso: string | undefined, ms: number) => !!iso && Date.now() - +new Date(iso) > ms;
+
 export default function Chat() {
   const { data, sb, uid, outbox, clearOutbox, saveProposal, coachOpen, setCoachOpen } = useApp();
   const [rows, setRows] = useState<CoachRow[]>([]);
@@ -41,11 +48,12 @@ export default function Chat() {
   const [threadId, setThreadId] = useState<string | null>(null);
   const [threads, setThreads] = useState<CoachThread[] | null>(null);
   const [showThreads, setShowThreads] = useState(false);
+  const [resume, setResume] = useState<CoachThread | null>(null); // the chat we just moved on from
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const logRef = useRef<HTMLDivElement>(null);
   const consumed = useRef<number | null>(null);
-  const inputRef = useRef<HTMLInputElement>(null);
+  const inputRef = useRef<HTMLTextAreaElement>(null);
   // voice: replies to a spoken message are read aloud; the speaker toggle reads every reply
   const speech = useSpeech();
   const [readAll, setReadAll] = useState(false);
@@ -57,6 +65,13 @@ export default function Chat() {
     try { localStorage.setItem("cairn.readReplies", v ? "1" : "0"); } catch {}
   };
   const dictation = useDictation((t) => setText(t), (t) => { setText(""); void send(t, true); });
+  // keep a half-typed message if the page reloads
+  useEffect(() => { try { const d = localStorage.getItem("cairn.draft"); if (d) setText((t) => t || d); } catch {} }, []);
+  const draftReady = useRef(false);
+  useEffect(() => {
+    if (!draftReady.current) { draftReady.current = true; return; }
+    try { if (text) localStorage.setItem("cairn.draft", text); else localStorage.removeItem("cairn.draft"); } catch {}
+  }, [text]);
   useEffect(() => { if (coachOpen) setTimeout(() => inputRef.current?.focus(), 250); }, [coachOpen]);
 
   const SEL = "id, role, content, proposal, proposal_status, created_at";
@@ -76,9 +91,11 @@ export default function Chat() {
   useEffect(() => {
     (async () => {
       const list = await loadThreads();
-      const tid = list?.[0]?.id ?? null;
+      const stale = !!list?.length && olderThan(list[0].updated_at, STALE_MS);
+      if (stale) setResume(list[0]);
+      const tid = stale ? null : list?.[0]?.id ?? null;
       if (tid) setThreadId(tid);
-      const past = list && !list.length ? [] : await loadRows(tid);
+      const past = list && (!list.length || stale) ? [] : await loadRows(tid);
       // older messages go in front of anything already sent while this was loading
       setRows((now) => [...past.filter((r) => !now.some((x) => x.id === r.id)), ...now]);
       setLoaded(true);
@@ -86,9 +103,24 @@ export default function Chat() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [sb, uid]);
 
+  /** move to an empty chat, remembering the one we left; what you've typed stays */
+  const startFresh = () => {
+    setResume(threads?.find((t) => t.id === threadId) ?? null);
+    setThreadId(null); setRows([]); setError(""); setShowThreads(false);
+  };
+  const idleSince = () => rows[rows.length - 1]?.created_at;
+
+  // opened after a long break: start on a fresh chat
+  const wasOpen = useRef(false);
+  useEffect(() => {
+    if (coachOpen && !wasOpen.current && loaded && !busy && threads && threadId && olderThan(idleSince(), STALE_MS)) startFresh();
+    wasOpen.current = coachOpen;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [coachOpen, loaded]);
+
   const newChat = () => {
     if (busy) return;
-    setThreadId(null); setRows([]); setText(""); setPrefix(""); setError(""); setShowThreads(false);
+    startFresh(); setText(""); setPrefix("");
     setTimeout(() => inputRef.current?.focus(), 50);
   };
   useEffect(() => { // the Topics page's "+ New chat"
@@ -99,7 +131,7 @@ export default function Chat() {
   });
   const openThread = async (id: string) => {
     if (busy) return;
-    setShowThreads(false); setThreadId(id); setError(""); setRows(await loadRows(id));
+    setShowThreads(false); setResume(null); setThreadId(id); setError(""); setRows(await loadRows(id));
   };
   const deleteThread = async (id: string) => {
     setThreads((t) => (t ?? []).filter((x) => x.id !== id));
@@ -159,7 +191,7 @@ export default function Chat() {
     }
   }
 
-  async function send(t: string, spoken = false) {
+  async function send(t: string, spoken = false, thread: string | null = threadId) {
     t = `${prefix}${t.trim() && prefix && !/[\s:]$/.test(prefix) ? " " : ""}${t.trim()}`.trim();
     if (!t || busy) return;
     setPrefix(""); setHints([]);
@@ -171,7 +203,7 @@ export default function Chat() {
     try {
       let res: Response;
       try {
-        res = await fetch("/api/chat", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ text: t, thread_id: threadId }) });
+        res = await fetch("/api/chat", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ text: t, thread_id: thread }) });
       } catch {
         // "Load failed": the connection dropped, not necessarily the coach
         if (!(await recover(t, sentAt, spoken))) setError("Lost the connection and the coach didn't answer. Try sending it again.");
@@ -183,7 +215,8 @@ export default function Chat() {
         return;
       }
       if (!res.ok) throw new Error(j.error || "failed");
-      if (j.thread_id && j.thread_id !== threadId) setThreadId(j.thread_id);
+      if (j.thread_id && j.thread_id !== thread) setThreadId(j.thread_id);
+      setResume(null);
       showReply(j.rows as CoachRow[], spoken);
     } catch (e) {
       setError(e instanceof Error && e.message !== "failed" ? e.message : "Couldn't reach the coach. Try again.");
@@ -198,7 +231,10 @@ export default function Chat() {
     if (!loaded || !outbox || outbox.id === consumed.current) return;
     consumed.current = outbox.id;
     clearOutbox();
-    if (outbox.send) void send(outbox.text);
+    // a button with its own subject, a while after the last message: that's a new chat
+    const fresh = !!threads && !!threadId && olderThan(idleSince(), NEW_SUBJECT_MS);
+    if (fresh) startFresh();
+    if (outbox.send) void send(outbox.text, false, fresh ? null : threadId);
     else if (outbox.text && /[\s:]$/.test(outbox.text)) { setPrefix(outbox.text); setTimeout(() => inputRef.current?.focus(), 250); } // an unfinished sentence: a chip in front of what you type
     else { setHints(outbox.hints?.length ? outbox.hints : outbox.text ? [outbox.text] : []); setTimeout(() => inputRef.current?.focus(), 250); } // whole questions: pills you can tap
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -228,6 +264,12 @@ export default function Chat() {
       )}
       <div className="chat-log card" ref={logRef} aria-live="polite">
         <div className="msg ai">{INTRO}</div>
+        {!rows.length && resume && (
+          <button type="button" className="resume" onClick={() => void openThread(resume.id)}>
+            <span className="meta">Fresh chat. Your last one is saved:</span>
+            <strong>Continue &quot;{resume.title}&quot; ›</strong>
+          </button>
+        )}
         {rows.map((m) =>
           m.proposal ? (
             <ProposalCard key={`${m.id}:${m.proposal_status}`} proposal={m.proposal} data={data} status={m.proposal_status} onSave={saveProposal} onStatus={(s) => {
@@ -244,15 +286,15 @@ export default function Chat() {
         {error && <div className="msg ai" role="alert">{error}</div>}
         {dictation.error && <div className="msg ai" role="alert">{dictation.error}</div>}
       </div>
-      <div className="starters" role="group" aria-label="Ask the coach">
+      <div className={`starters${hints.length ? " hinting" : ""}`} role="group" aria-label="Ask the coach">
         {hints.map((h) => <button key={h} type="button" className="hint" disabled={busy} onClick={() => void send(h)} title="Tap to ask">{h}</button>)}
-        {STARTERS.map((st) => (
+        {!hints.length && STARTERS.map((st) => (
           <button key={st.label} type="button" disabled={busy} onClick={() => void send(st.text)}>{st.label}</button>
         ))}
       </div>
       {prefix && <div className="prefix"><span>{prefix.trim().replace(/:$/, "")}</span><button type="button" className="link" onClick={() => setPrefix("")} aria-label="Remove topic">✕</button></div>}
       <form className="chat-form" onSubmit={(e) => { e.preventDefault(); const t = text; if (!t.trim() && !prefix) return; setText(""); void send(t); }}>
-        <input ref={inputRef} value={text} onChange={(e) => setText(e.target.value)} autoComplete="off" placeholder={dictation.listening ? "Listening…" : `Did ${defaultWorkoutName(data)}, pain 3…`} aria-label="Message the coach" />
+        <AutoTextarea ref={inputRef} value={text} onChange={(e) => setText(e.target.value)} placeholder={dictation.listening ? "Listening…" : `Did ${defaultWorkoutName(data)}, pain 3…`} aria-label="Message the coach" />
         {speech.supported && (
           <button type="button" className={`iconbtn ${readAll ? "on" : ""}`} onClick={speech.speaking ? speech.cancel : toggleReadAll}
             aria-pressed={readAll} aria-label={speech.speaking ? "Stop reading" : readAll ? "Stop reading replies aloud" : "Read replies aloud"} title={speech.speaking ? "Stop" : readAll ? "Reading replies aloud" : "Read replies aloud"}>
