@@ -124,3 +124,65 @@ export function defaultWorkoutName(data: Pick<AppData, "log" | "plans" | "state"
   const w = data.workouts.find((x) => x.id === id) ?? data.workouts[0];
   return w?.name ?? "Other";
 }
+
+// ---------- which plan item a logged session is ----------
+
+/** Activities a plan item can name in its title without a library workout ("Easy run 20-30 min", "Stairwell repeats"). */
+const PLAN_KEYWORDS = ["run", "jog", "bike", "hike", "swim", "walk", "ski", "stair"] as const;
+
+/** Does a logged "what" (a workout name, "Tour", "Rest", "Run"...) fit this plan item? */
+export function itemMatches(it: PlanItem, what: string, workouts: Workout[], log: LogEntry[]): boolean {
+  const w = what.trim().toLowerCase();
+  if (it.kind === "rest") return w === "rest";
+  if (it.kind === "tour") return w === "tour";
+  const names = itemWorkoutIds(it, workouts, log).map((id) => workouts.find((x) => x.id === id)?.name.toLowerCase()).filter(Boolean) as string[];
+  if (names.includes(w) || it.title.trim().toLowerCase() === w) return true;
+  if (names.length) return false;
+  const k = PLAN_KEYWORDS.find((x) => it.title.toLowerCase().includes(x));
+  return !!k && w.includes(k);
+}
+
+/** How far ahead a logged session can reach: you do the plan roughly in order, but a missed day shouldn't freeze it. */
+export const PLAN_LOOKAHEAD = 3;
+
+/**
+ * The plan item a logged session is: the first not-done item that fits, among the next few. The not-done items it
+ * passes over count as skipped, so a missed day doesn't leave the plan stuck on it.
+ */
+export function matchAhead(items: PlanItem[], done: Record<string, string>, whats: string[], workouts: Workout[], log: LogEntry[]) {
+  const open = items.filter((i) => !done[i.key]).slice(0, PLAN_LOOKAHEAD);
+  for (let i = 0; i < open.length; i++) {
+    if (whats.some((w) => itemMatches(open[i], w, workouts, log))) return { key: open[i].key, title: open[i].title, skipped: open.slice(0, i).map((x) => x.key) };
+  }
+  return null;
+}
+
+/**
+ * Catch the plan up with what was logged since it was saved: sessions that weren't logged through "Done - log it"
+ * (or that skipped past a missed day) tick their item now. Returns the new marks (date or "skipped"), or null.
+ * Never undoes a mark; a session already behind a ticked item (same day, same workout) isn't counted twice.
+ */
+export function planCatchUp(data: Pick<AppData, "plans" | "state" | "log" | "workouts">, today: string): Record<string, string> | null {
+  const plan = activePlan(data);
+  const since = plan?.updated_at?.slice(0, 10);
+  if (!plan?.items.length || !since) return null;
+  const done: Record<string, string> = { ...doneMap(data.state) };
+  const used = new Set<string>();
+  for (const it of plan.items) {
+    const d = done[it.key];
+    if (!d || d === "skipped") continue;
+    const e = data.log.find((x) => !used.has(x.id) && x.date === d && itemMatches(it, x.what, data.workouts, data.log));
+    if (e) used.add(e.id);
+  }
+  const logs = data.log
+    .filter((e) => !used.has(e.id) && e.date >= since && e.date <= today && (e.kind === "workout" || e.kind === "tour" || e.kind === "rest"))
+    .sort((a, b) => (a.date === b.date ? (a.created_at < b.created_at ? -1 : 1) : a.date < b.date ? -1 : 1));
+  const adds: Record<string, string> = {};
+  for (const e of logs) {
+    const m = matchAhead(plan.items, done, [e.what], data.workouts, data.log);
+    if (!m) continue;
+    for (const k of m.skipped) done[k] = adds[k] = "skipped";
+    done[m.key] = adds[m.key] = e.date;
+  }
+  return Object.keys(adds).length ? adds : null;
+}

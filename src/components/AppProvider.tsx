@@ -2,10 +2,10 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { createClient } from "@/lib/supabase/client";
-import { adoptDraftWeek, canResumeTravel, creditUpNext, loadAll, logEntries, markDone, saveWeekDrafts, setTravel, writeLivePlan, writeRow } from "@/lib/actions";
+import { adoptDraftWeek, canResumeTravel, creditUpNext, loadAll, logEntries, markDone, patchState, saveWeekDrafts, setTravel, writeLivePlan, writeRow } from "@/lib/actions";
 import { programPosition } from "@/lib/programs";
 import { weekToStart } from "@/lib/programWeeks";
-import { todayISO } from "@/lib/rules";
+import { planCatchUp, todayISO } from "@/lib/rules";
 import { workoutSaveTarget, type PlanProposal, type Proposal, type WorkoutProposal } from "@/lib/proposals";
 import type { AppData, PlanItem, TravelInfo } from "@/lib/types";
 import LogSheet, { type SheetSpec } from "./LogSheet";
@@ -189,6 +189,19 @@ export default function AppProvider({ initial, children }: { initial: AppData; c
     started.current = key;
     void run(() => adoptDraftWeek(sb, data, due.program, due.week), "Couldn't start this week's plan. Pull to refresh to try again.")
       .then((ok) => ok && setStatus(`Week ${due.week} of ${due.program.title} started - it's your plan now.`));
+  }, [data, today, run, sb]);
+
+  // sessions logged since the plan was saved tick their plan items (and step past a missed day), so Up next never
+  // stays stuck on a day you didn't do
+  const caught = useRef<string | null>(null);
+  useEffect(() => {
+    const marks = planCatchUp(data, today);
+    if (!marks) return;
+    const key = JSON.stringify(marks);
+    if (caught.current === key) return; // once per change per session, even if the save fails
+    caught.current = key;
+    const st = data.state;
+    void run(() => patchState(sb, st.user_id, st.travel ? { travel_done: { ...st.travel_done, ...marks } } : { done: { ...st.done, ...marks } }), "Couldn't update your plan. Pull to refresh to try again.");
   }, [data, today, run, sb]);
 
   const value: Ctx = { data, sb, uid, today, status, setStatus, run, openLog: setSheet, openTravel, saveProposal, askCoach, suggestCoach, page, setPage, coachOpen, setCoachOpen, outbox, clearOutbox: () => setOutbox(null) };

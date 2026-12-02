@@ -1,7 +1,7 @@
 // Checks for travel on/off continuity and "logging what's up next counts": npm run test:travel
 import assert from "node:assert/strict";
 import { canResumeTravel, creditUpNext, restartTravelSet, setTravel } from "../src/lib/actions.ts";
-import { todayISO, addDays, upNext } from "../src/lib/rules.ts";
+import { todayISO, addDays, upNext, planCatchUp, matchAhead } from "../src/lib/rules.ts";
 import { weekToStart } from "../src/lib/programWeeks.ts";
 
 // a fake Supabase that applies plan_state updates to an object
@@ -83,5 +83,39 @@ await test("while traveling it waits for the return date", () => {
   assert.equal(weekToStart(pdata({ state: { travel: true, travel_info: {} } }), "2026-11-30"), null);
   assert.equal(weekToStart(pdata({ state: { travel: true, travel_info: { returns: "2026-12-02" } } }), "2026-12-01"), null);
   assert.equal(weekToStart(pdata({ state: { travel: true, travel_info: { returns: "2026-12-02" } } }), "2026-12-02")?.week, 2);
+});
+// Dave's travel plan from the coach (saved Sat Nov 28): he didn't do Saturday's TRV2, then logged Sun-Tue by hand
+const trip = [["Sat", "TRV2 Rings", ["t2"]], ["Sun", "Easy run 20-30 min", []], ["Mon", "TRV1 Hotel Hip", ["t1"]], ["Tue", "TRV3 Hotel Upper", ["t3"]],
+  ["Wed", "Stairwell repeats 15-35 min", []], ["Thu", "TRV1 Hotel Hip", ["t1"]], ["Fri", "Rest - fly home", [], "rest"], ["Sat 12/5", "Resort day", []], ["Sun 12/6", "Resort day + optional SKI3", []]]
+  .map(([day, title, ids, kind], i) => ({ key: "p" + (i + 1), day, title, workout_ids: ids, kind: kind ?? "workout", note: "" }));
+const logged = (date: string, what: string, wid: string | null, kind = "workout") => ({ id: date + what, user_id: "u", date, kind, workout_id: wid, what, pain_during: 1, pain_next_am: null, feel: "Good", vert_ft: null, notes: "", created_at: date + "T15:00:00Z" });
+const tripData = (travel_done: any, log: any[]): any => ({
+  state: { user_id: "u", phase: "build", travel: true, active_travel_plan_id: "tp", done: {}, travel_done, travel_info: {}, week: 1 },
+  workouts: [{ id: "t1", name: "TRV1 Hotel Hip" }, { id: "t2", name: "TRV2 Rings" }, { id: "t3", name: "TRV3 Hotel Upper" }],
+  plans: [{ id: "tp", owner_id: "u", name: "Travel", kind: "travel", items: trip, updated_at: "2026-11-28T18:00:00Z" }], log,
+});
+const sunToTue = [logged("2026-11-29", "Run", null), logged("2026-11-30", "TRV1 Hotel Hip", "t1"), logged("2026-12-01", "TRV3 Hotel Upper", "t3")];
+await test("a missed Saturday no longer freezes the plan: catch-up skips it and ticks Sun-Tue", () => {
+  const marks = planCatchUp(tripData({}, sunToTue), "2026-12-02");
+  assert.deepEqual(marks, { p1: "skipped", p2: "2026-11-29", p3: "2026-11-30", p4: "2026-12-01" });
+  const after = tripData(marks, sunToTue);
+  assert.equal((upNext(after) as any).item.title, "Stairwell repeats 15-35 min"); // Wednesday's plan
+  assert.equal(planCatchUp(after, "2026-12-02"), null); // nothing left to do: it doesn't run again
+});
+await test("logs before the plan was saved don't count; one session ticks one item", () => {
+  const early = [logged("2026-11-27", "TRV1 Hotel Hip", "t1"), ...sunToTue];
+  assert.deepEqual(planCatchUp(tripData({}, early), "2026-12-02"), { p1: "skipped", p2: "2026-11-29", p3: "2026-11-30", p4: "2026-12-01" });
+  // Monday's TRV1 already ticked by "Done - log it": not counted again for Thursday's TRV1
+  assert.deepEqual(planCatchUp(tripData({ p1: "skipped", p2: "2026-11-29", p3: "2026-11-30" }, sunToTue), "2026-12-02"), { p4: "2026-12-01" });
+});
+await test("logging reaches the next few items, not the whole plan", () => {
+  assert.equal(matchAhead(trip, {}, ["Stairwell repeats 15-35 min"], [], [])?.key, undefined); // 5th item: too far ahead
+  assert.deepEqual(matchAhead(trip, { p1: "skipped", p2: "x", p3: "x", p4: "x" }, ["Stairs"], [], []), { key: "p5", title: "Stairwell repeats 15-35 min", skipped: [] });
+});
+await test("logging Thursday's TRV1 through the app ticks it and skips the missed stairwells", async () => {
+  const db = fakeDb({ ...tripData({ p1: "skipped", p2: "a", p3: "b", p4: "c" }, []).state });
+  const title = await creditUpNext(db, tripData({ ...db.state.travel_done }, []), ["TRV1 Hotel Hip"], "2026-12-03");
+  assert.equal(title, "TRV1 Hotel Hip");
+  assert.deepEqual([db.state.travel_done.p5, db.state.travel_done.p6], ["skipped", "2026-12-03"]);
 });
 console.log(`${n} passed`);

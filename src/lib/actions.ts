@@ -1,7 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { AppData, EntryKind, Feel, LogEntry, Phase, PlanItem, PlanState, Program, ProgramWeekVersion, TravelInfo } from "./types";
 import { FEELS } from "./types";
-import { activePlan, doneMap, itemWorkoutIds, nextInCycle, planOf, primaryArea, todayISO, upNext } from "./rules";
+import { activePlan, doneMap, matchAhead, nextInCycle, planOf, primaryArea, todayISO, upNext } from "./rules";
 import { programPosition } from "./programs";
 import { storedWeek } from "./programWeeks";
 
@@ -198,18 +198,16 @@ export function unmarkDone(sb: SupabaseClient, s: PlanState, key: string) {
  * Returns the item's title when it moved the plan on.
  */
 export async function creditUpNext(sb: SupabaseClient, data: AppData, whats: string[], date: string) {
-  const n = upNext(data);
-  if (n.type !== "item") return null;
-  const it = n.item;
-  const names = itemWorkoutIds(it, data.workouts, data.log).map((id) => data.workouts.find((w) => w.id === id)?.name).filter(Boolean) as string[];
-  const lower = whats.map((w) => w.toLowerCase());
-  const hit =
-    (it.kind === "workout" && names.some((nm) => lower.includes(nm.toLowerCase()))) ||
-    (it.kind === "tour" && lower.includes("tour")) ||
-    (it.kind === "rest" && lower.includes("rest"));
-  if (!hit) return null;
-  await markDone(sb, data.state, it.key, date);
-  return it.title;
+  if (upNext(data).type !== "item") return null;
+  const plan = activePlan(data);
+  if (!plan) return null;
+  const done = doneMap(data.state);
+  const m = matchAhead(plan.items, done, whats, data.workouts, data.log);
+  if (!m) return null;
+  // the items it passed over were missed: skipped, so the plan doesn't stay stuck on them
+  const marks = { ...Object.fromEntries(m.skipped.map((k) => [k, "skipped"])), [m.key]: date };
+  await patchState(sb, data.state.user_id, data.state.travel ? { travel_done: { ...data.state.travel_done, ...marks } } : { done: { ...data.state.done, ...marks } });
+  return m.title;
 }
 
 export async function skipUpNext(sb: SupabaseClient, data: AppData) {

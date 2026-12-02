@@ -38,9 +38,9 @@ Owner/admin: Dave. Other users (family, friends) can sign up and log their own w
   - next-morning pain = 0 -> "Green light: +20-25%" (round to 50 ft)
   - no tours yet -> "Start at 1,000-1,500 ft"
 - Daily hip check banner until today's check is logged. The morning after a tour, it also fills that tour's next-morning pain.
-- Plans are sequences, not dates: "Up next" = first item not done. Missed a day? Just do what's next. Skip is allowed.
+- Plans are sequences, not dates: "Up next" = first item not done. Missed a day? Just do what's next. Skip is allowed. A logged session ticks the first matching item among the next 3 not-done items (by workout, title, tour/rest or activity keyword like run/stair), and the items it passes over count as skipped, so a missed day never freezes the plan (`matchAhead` / `planCatchUp` in `src/lib/rules.ts`; sessions logged since the plan was saved are caught up on load).
 - Home plan (7 items): Mon SKI1 + EZ1 / Tue CC (next in CC01 > CC05 > CC10 > CC15 > CC20) / Wed SKI2 / Thu EZ2 / Fri Rest (optional SKI3) / Sat Tour (SKI4 at trailhead, SKI3 after) / Sun SKI1.
-- Travel plan: TRV1 > TRV2 > TRV1 > TRV3, plus TRV4 Drive Reset at every stop on drive/flight days. Toggle travel mode; home plan progress is kept. Switching home keeps the travel set and the day; back to Traveling within 3 days continues the same trip. "New trip - start over" on the Plan page resets it. Logging the up-next workout any way counts as doing it (`creditUpNext`); plan items can be ticked/unticked on the Plan page.
+- Travel plan: TRV1 > TRV2 > TRV1 > TRV3, plus TRV4 Drive Reset at every stop on drive/flight days. Toggle travel mode; home plan progress is kept. Switching home keeps the travel set and the day; back to Traveling within 3 days continues the same trip. "New trip - start over" on the Plan page resets it. Logging a planned workout any way counts as doing it (`creditUpNext`); plan items can be ticked/unticked on the Plan page.
 - A plan item can hold several workouts; logging it creates one log entry per workout. Logging allows adding extra workouts (rare).
 - Every log entry can be edited later (notes at minimum).
 
