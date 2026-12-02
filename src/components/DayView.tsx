@@ -3,6 +3,7 @@ import { useRef, useState } from "react";
 import Link from "next/link";
 import { useApp } from "./AppProvider";
 import QuickCheck from "./QuickCheck";
+import { WatchLine } from "./WatchLine";
 import Recap from "./Recap";
 import { ProgramWeekBanner } from "./Programs";
 import { WorkoutRundowns } from "./WorkoutTile";
@@ -195,12 +196,12 @@ export default function DayView({ date }: { date: string }) {
               <div className="label">{trained(today) ? "✓ Done today" : "Rest day"}</div>
               <div className="title">{todayEntries.map((e) => (e.kind === "rest" ? "Rest day" : e.what)).join(" + ")}</div>
               {todayEntries.length === 1 ? (
-                <div className="feelrow"><FeelPill feel={todayEntries[0].feel} /><VertPill ft={todayEntries[0].vert_ft} /><Chip p={todayEntries[0].pain_during} />{todayEntries[0].notes ? <span className="note">{todayEntries[0].notes}</span> : null}</div>
+                <div className="feelrow"><FeelPill feel={todayEntries[0].feel} /><VertPill ft={todayEntries[0].vert_ft} /><Chip p={todayEntries[0].pain_during} />{todayEntries[0].notes ? <span className="note">{todayEntries[0].notes}</span> : null}<WatchLine entryId={todayEntries[0].id} /></div>
               ) : (
                 <ul className="list">
                   {todayEntries.map((e) => (
                     <li key={e.id}>
-                      <span><span className="entry-head"><strong>{e.kind === "rest" ? "Rest day" : e.what}</strong><VertPill ft={e.vert_ft} /></span><span className="meta feelrow"><FeelPill feel={e.feel} />{e.notes ? <span>{e.notes}</span> : null}</span></span>
+                      <span><span className="entry-head"><strong>{e.kind === "rest" ? "Rest day" : e.what}</strong><VertPill ft={e.vert_ft} /></span><span className="meta feelrow"><FeelPill feel={e.feel} />{e.notes ? <span>{e.notes}</span> : null}<WatchLine entryId={e.id} /></span></span>
                       <span><Chip p={e.pain_during} /></span>
                     </li>
                   ))}
@@ -279,7 +280,7 @@ export default function DayView({ date }: { date: string }) {
                   <ul className="list">
                     {dayEntries.map((e) => (
                       <li key={e.id}>
-                        <span><span className="entry-head"><strong>{e.what}</strong><VertPill ft={e.vert_ft} /></span><span className="meta feelrow"><FeelPill feel={e.feel} />{e.notes ? <span>{e.notes}</span> : null}</span></span>
+                        <span><span className="entry-head"><strong>{e.what}</strong><VertPill ft={e.vert_ft} /></span><span className="meta feelrow"><FeelPill feel={e.feel} />{e.notes ? <span>{e.notes}</span> : null}<WatchLine entryId={e.id} /></span></span>
                         <span><Chip p={e.pain_during} /><Chip p={e.pain_next_am} label="AM" /></span>
                       </li>
                     ))}

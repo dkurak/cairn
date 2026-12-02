@@ -149,12 +149,28 @@ export const PLAN_LOOKAHEAD = 3;
  * The plan item a logged session is: the first not-done item that fits, among the next few. The not-done items it
  * passes over count as skipped, so a missed day doesn't leave the plan stuck on it.
  */
-export function matchAhead(items: PlanItem[], done: Record<string, string>, whats: string[], workouts: Workout[], log: LogEntry[]) {
+export function matchAhead(items: PlanItem[], done: Record<string, string>, whats: string[], workouts: Workout[], log: LogEntry[], fits: (it: PlanItem) => boolean = () => true) {
   const open = items.filter((i) => !done[i.key]).slice(0, PLAN_LOOKAHEAD);
   for (let i = 0; i < open.length; i++) {
-    if (whats.some((w) => itemMatches(open[i], w, workouts, log))) return { key: open[i].key, title: open[i].title, skipped: open.slice(0, i).map((x) => x.key) };
+    if (fits(open[i]) && whats.some((w) => itemMatches(open[i], w, workouts, log))) return { key: open[i].key, title: open[i].title, skipped: open.slice(0, i).map((x) => x.key) };
   }
   return null;
+}
+
+const DOW3 = ["sun", "mon", "tue", "wed", "thu", "fri", "sat"];
+/**
+ * Can a session on `date` be this plan item? A plan is often written partway through the week it covers (the coach
+ * lists the days already done too), so an item labelled with a weekday ("Sat") takes a session from that weekday in
+ * the week before the plan was saved, and one labelled with a date ("Sat 12/5") only that date. Items without a day
+ * ("Hotel", "Day 3") only take sessions from the day the plan was saved on.
+ */
+export function dayFits(it: PlanItem, date: string, saved: string) {
+  const label = it.day.trim().toLowerCase();
+  const md = /(\d{1,2})\/(\d{1,2})/.exec(label);
+  if (md) return Number(date.slice(5, 7)) === Number(md[1]) && Number(date.slice(8, 10)) === Number(md[2]);
+  const dow = DOW3.indexOf(label.slice(0, 3));
+  if (dow >= 0) return new Date(date + "T12:00:00").getDay() === dow && date >= addDays(saved, -6);
+  return date >= saved;
 }
 
 /**
@@ -174,12 +190,20 @@ export function planCatchUp(data: Pick<AppData, "plans" | "state" | "log" | "wor
     const e = data.log.find((x) => !used.has(x.id) && x.date === d && itemMatches(it, x.what, data.workouts, data.log));
     if (e) used.add(e.id);
   }
-  const logs = data.log
-    .filter((e) => !used.has(e.id) && e.date >= since && e.date <= today && (e.kind === "workout" || e.kind === "tour" || e.kind === "rest"))
-    .sort((a, b) => (a.date === b.date ? (a.created_at < b.created_at ? -1 : 1) : a.date < b.date ? -1 : 1));
   const adds: Record<string, string> = {};
+  // a day marked skipped that turns out done after all (e.g. imported from the watch later): tick it, as long as the
+  // session fits that day and came before the next item that was done
+  plan.items.forEach((it, i) => {
+    if (done[it.key] !== "skipped") return;
+    const limit = plan.items.slice(i + 1).map((x) => done[x.key]).find((v) => v && v !== "skipped") ?? today;
+    const e = data.log.find((x) => !used.has(x.id) && x.date <= limit && dayFits(it, x.date, since) && itemMatches(it, x.what, data.workouts, data.log));
+    if (e) { used.add(e.id); done[it.key] = adds[it.key] = e.date; }
+  });
+  const logs = data.log
+    .filter((e) => !used.has(e.id) && e.date >= addDays(since, -6) && e.date <= today && (e.kind === "workout" || e.kind === "tour" || e.kind === "rest"))
+    .sort((a, b) => (a.date === b.date ? (a.created_at < b.created_at ? -1 : 1) : a.date < b.date ? -1 : 1));
   for (const e of logs) {
-    const m = matchAhead(plan.items, done, [e.what], data.workouts, data.log);
+    const m = matchAhead(plan.items, done, [e.what], data.workouts, data.log, (it) => dayFits(it, e.date, since));
     if (!m) continue;
     for (const k of m.skipped) done[k] = adds[k] = "skipped";
     done[m.key] = adds[m.key] = e.date;

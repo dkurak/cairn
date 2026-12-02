@@ -162,7 +162,10 @@ export type ProgramWeek = {
 export type ProgramWeekVersion = { id: string; program_week_id: string; revision: number; status: "draft" | "live"; items: PlanItem[]; note: string; changed_at: string };
 
 /** A watch activity (migration 0010). Gym strength sessions only live here, so History counts them from here. */
-export type Activity = { id: string; date: string; name: string; seconds: number | null; log_entry_id: string | null };
+export type Activity = {
+  id: string; external_id: string; date: string; name: string; seconds: number | null; log_entry_id: string | null;
+  avg_hr: number | null; max_hr: number | null; calories: number | null; meters: number | null; ascent_m: number | null;
+};
 
 export type AppData = {
   profile: Profile;

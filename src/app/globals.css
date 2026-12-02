@@ -756,3 +756,5 @@ button.pill, a.pill { padding: 6px 14px; min-height: 0; height: auto; line-heigh
 .chat-form .autotext { flex: 1; min-width: 0; font: inherit; line-height: 1.35; color: var(--ink); background: var(--bg); border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; resize: none; max-height: min(220px, 30dvh); overflow-y: auto; }
 .resume { display: grid; gap: 2px; justify-self: stretch; text-align: left; padding: 10px 12px; border-radius: 12px; background: var(--surface); border: 1px dashed var(--line); font: inherit; color: var(--ink); }
 .resume strong { color: var(--accent); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* watch details under a logged entry */
+.watchline { color: var(--muted); font-size: .85rem; white-space: nowrap; }
