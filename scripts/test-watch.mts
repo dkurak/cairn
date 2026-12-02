@@ -38,6 +38,9 @@ test("re-importing the same files changes nothing", () => {
   const activities: any[] = acts.slice(0, 4).map((a, i) => ({ id: "a" + i, external_id: a.id, date: a.date, name: a.profile, seconds: a.seconds, log_entry_id: ["e-sat", "e-sun", "e-mon", "e-tue"][i], avg_hr: 120, max_hr: 150, calories: 300, meters: null, ascent_m: null }));
   const steps = reconcile(acts, { log: [...log, entry("e-sat", "2026-11-28", "TRV2 Rings", "t2")], workouts, activities, uid: "u" });
   assert.deepEqual(steps.map((s) => s.status), ["already", "already", "already", "already", "watch-only"]);
+  // the watch-only gym session saved last time isn't reported again
+  const again = reconcile(acts, { log: [...log, entry("e-sat", "2026-11-28", "TRV2 Rings", "t2")], workouts, activities: [...activities, { ...activities[0], id: "a4", external_id: acts[4].id, log_entry_id: null }], uid: "u" });
+  assert.deepEqual(again.map((s) => s.status), ["already", "already", "already", "already", "already"]);
 });
 test("one entry takes one watch activity; a backcountry ski fills a tour's missing vert", () => {
   const two = [act("2026-11-30-07-00-00", "Strength", null), act("2026-11-30-18-00-00", "Strength", null)];
