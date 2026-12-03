@@ -1,7 +1,7 @@
 // Checks for travel on/off continuity and "logging what's up next counts": npm run test:travel
 import assert from "node:assert/strict";
 import { canResumeTravel, creditUpNext, restartTravelSet, setTravel } from "../src/lib/actions.ts";
-import { todayISO, addDays, upNext, planCatchUp, matchAhead, dayFits } from "../src/lib/rules.ts";
+import { todayISO, addDays, upNext, planCatchUp, matchAhead, dayFits, placeItems, waitingFor, labelDate } from "../src/lib/rules.ts";
 import { weekToStart } from "../src/lib/programWeeks.ts";
 
 // a fake Supabase that applies plan_state updates to an object
@@ -133,5 +133,20 @@ await test("day labels keep old sessions off the wrong day", () => {
   assert.equal(dayFits(hotel, "2026-11-28", "2026-12-02"), false); // no day: only from the save on
   assert.equal(dayFits(dated, "2026-12-05", "2026-12-02"), true);
   assert.equal(dayFits(dated, "2026-11-28", "2026-12-02"), false);
+});
+await test("days ahead follow the plan's day labels, not a count from tomorrow", () => {
+  const left = trip.slice(7); // Thu Dec 3: Fri's rest is ticked, the resort weekend is left
+  const at = placeItems(left, "2026-12-03");
+  assert.equal(at.get("2026-12-04"), undefined); // Friday: nothing planned (was showing "Resort")
+  assert.equal(at.get("2026-12-05")?.title, "Resort day");
+  assert.equal(at.get("2026-12-06")?.title, "Resort day + optional SKI3");
+  assert.equal(waitingFor(trip[7], "2026-12-04"), "2026-12-05"); // Friday: today is free, Resort waits for Saturday
+  assert.equal(waitingFor(trip[7], "2026-12-05"), null);
+  // a missed weekday doesn't wait a week: Thu's TRV1 on a Friday just goes next
+  assert.equal(labelDate(trip[5], "2026-12-04"), null);
+  const home = ["Mon", "Tue", "Wed"].map((day, i) => ({ key: "h" + i, day, title: day + " workout", workout_ids: [], kind: "workout", note: "" }));
+  const shifted = placeItems(home.slice(1), "2026-11-24"); // Tue: missed Monday's, doing it today
+  assert.deepEqual([...shifted.entries()].map(([d, it]) => [d, it.key]), [["2026-11-25", "h1"], ["2026-11-26", "h2"]]);
+  assert.equal(labelDate({ ...home[0], day: "Sat 1/2" }, "2026-12-20"), "2027-01-02");
 });
 console.log(`${n} passed`);

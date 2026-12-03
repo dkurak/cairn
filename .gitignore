@@ -10,3 +10,6 @@ garmin/out/
 # private health data (Garmin watch + export files): never commit
 data/garmin-watch/
 data/garmin-export/
+
+# macOS Finder files
+.DS_Store

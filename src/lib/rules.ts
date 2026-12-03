@@ -115,6 +115,41 @@ export const addDays = (iso: string, n: number) => {
   return d.toISOString().slice(0, 10);
 };
 
+/** A weekday label ("Sat") is kept when that day is at most this many days off; further off it is a missed day, and the plan just moves on. */
+const WEEKDAY_SLACK = 2;
+/**
+ * The day a plan item is written for, on or after `from`: "Sat 12/5" is Dec 5; "Sat" is the coming Saturday if it's within
+ * WEEKDAY_SLACK days. No label, a date already gone or a weekday further off: null (it just goes next).
+ */
+export function labelDate(it: PlanItem, from: string): string | null {
+  const label = it.day.trim().toLowerCase();
+  const md = /(\d{1,2})\/(\d{1,2})/.exec(label);
+  if (md) {
+    let y = Number(from.slice(0, 4));
+    const mo = Number(md[1]);
+    if (mo < Number(from.slice(5, 7)) - 6) y++; // "1/3" written in December is next year
+    const d = `${y}-${String(mo).padStart(2, "0")}-${String(Number(md[2])).padStart(2, "0")}`;
+    return d >= from ? d : null;
+  }
+  const dow = DOW3.indexOf(label.slice(0, 3));
+  if (dow < 0) return null;
+  for (let k = 0; k <= WEEKDAY_SLACK; k++) { const d = addDays(from, k); if (new Date(d + "T12:00:00").getDay() === dow) return d; }
+  return null;
+}
+/** Put the items still to do on the days after `today`, in order: an item written for a day goes on that day, the rest on the next free day. */
+export function placeItems(items: PlanItem[], today: string): Map<string, PlanItem> {
+  const out = new Map<string, PlanItem>();
+  let c = addDays(today, 1);
+  for (const it of items) {
+    const d = labelDate(it, c) ?? c;
+    out.set(d, it);
+    c = addDays(d, 1);
+  }
+  return out;
+}
+/** Up next is written for a later day (e.g. "Sat 12/5" on a Friday): today is free. */
+export const waitingFor = (it: PlanItem, today: string) => { const d = labelDate(it, today); return d && d > today ? d : null; };
+
 /** What "Log a workout" should start on: the last workout they logged, else the first thing in their plan, else the first in the library. */
 export function defaultWorkoutName(data: Pick<AppData, "log" | "plans" | "state" | "workouts">): string {
   const last = sortedLog(data.log).find((e) => e.kind === "workout");

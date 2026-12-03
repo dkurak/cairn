@@ -83,7 +83,8 @@ export function reconcile(acts: WatchActivity[], data: { log: LogEntry[]; workou
     }
     steps.push({ act, status: "new", label: c.what, entry: { date: act.date, kind: c.kind, what: c.what, workout_id: c.workout_id, notes: watchNotes(act, c.what), vert_ft: c.kind === "tour" && act.ascentM ? ft(act.ascentM) : null } });
   }
-  return steps;
+  // imported before and still unmatched (gym, overland...): not news, count it as already in
+  return steps.map((s) => (s.status === "watch-only" && byExternal.has(s.act.id) ? { act: s.act, status: "already" as const, entryId: null, label: s.label } : s));
 }
 
 /** "42 min · avg HR 118 · max 151 · 310 kcal" for a logged entry's watch activity. */
