@@ -19,7 +19,7 @@ import { deleteEntry, setPhase, skipUpNext, startNextWeek, updateEntry } from "@
 import { firstTrackedDay } from "@/lib/stats";
 import { activeProgram, programPosition, weekRange } from "@/lib/programs";
 import { storedWeek } from "@/lib/programWeeks";
-import { activePlan, addDays, checksFor, defaultWorkoutName, greenLight, itemWorkoutIds, painClass, primaryArea, projectedItems, sortedLog, tours, upNext } from "@/lib/rules";
+import { activePlan, addDays, checksFor, defaultWorkoutName, greenLight, itemWorkoutIds, painClass, placeItems, primaryArea, projectedItems, sortedLog, tours, upNext, waitingFor } from "@/lib/rules";
 import { optEntry, optEntryGone, optPhase } from "@/lib/optimistic";
 
 const first = (t: string) => t.replace(/ .*/, "");
@@ -46,7 +46,6 @@ export default function DayView({ date }: { date: string }) {
   const hasItem = next.type === "calm" || next.type === "item";
   const todayWorkouts = hasItem ? itemWorkoutIds(next.item, workouts, log).map(wById) : [];
   const todayTitle = next.type === "item" && next.item.cycle && todayWorkouts[0] ? todayWorkouts[0].name : hasItem ? next.item.title : "";
-  const offsetOf = (d: string) => Math.round((+parse(d) - +parse(today)) / 86400000);
   const entriesOn = (d: string) => sortedLog(log).filter((e) => e.date === d);
   // one plan item a day: once anything is logged today you're done, and Up next moves to tomorrow
   const todayEntries = entriesOn(today);
@@ -54,7 +53,12 @@ export default function DayView({ date }: { date: string }) {
   const workoutsOf = (es: typeof todayEntries) => es.map((e) => workouts.find((w) => w.id === e.workout_id) ?? workouts.find((w) => w.name === e.what)).filter((w, i, a): w is NonNullable<typeof w> => !!w && a.indexOf(w) === i);
   const doneWorkouts = workoutsOf(todayEntries);
   const doneToday = todayEntries.length > 0;
-  const upcoming = doneToday && next.type === "item" ? [next.item, ...projected] : projected;
+  // Up next written for a later day ("Sat 12/5" on a Friday): today is free, and the item waits for its day
+  const waitDay = !doneToday && next.type === "item" ? waitingFor(next.item, today) : null;
+  const upcoming = (doneToday || waitDay) && next.type === "item" ? [next.item, ...projected] : projected;
+  /** the days ahead, each with its plan item: an item written for a day sits on that day (the strip used to just count days) */
+  const placed = placeItems(upcoming, today);
+  const nextPlaced = [...placed.keys()].sort()[0];
   /**
    * A day in a later program week that has a plan written ahead: that week's day (by its weekday label, else its place
    * in the week). While traveling, the travel set holds until the return date; later weeks take over from that day
@@ -78,7 +82,7 @@ export default function DayView({ date }: { date: string }) {
     return undefined;
   };
   const draftedAt = (d: string) => weekRowAt(d)?.item;
-  const plannedAt = (d: string) => draftedAt(d) ?? upcoming[offsetOf(d) - 1];
+  const plannedAt = (d: string) => draftedAt(d) ?? placed.get(d);
   const plannedItem = isFuture ? plannedAt(date) : undefined;
   const dayEntries = entriesOn(date);
   const firstDay = firstTrackedDay(data);
@@ -87,6 +91,7 @@ export default function DayView({ date }: { date: string }) {
   type Kind = "workout" | "tour" | "rest" | "none";
   /** what kind of day: drives the caption and the tile styling */
   const kindOf = (d: string): Kind => {
+    if (d === today && !doneToday && waitDay) return "rest";
     if (d === today && !doneToday) return next.type === "item" || next.type === "calm" ? (next.item.kind === "rest" ? "rest" : next.item.kind === "tour" ? "tour" : "workout") : "none";
     if (d <= today) {
       const es = entriesOn(d);
@@ -103,7 +108,7 @@ export default function DayView({ date }: { date: string }) {
   const caption = (d: string) => {
     if (goalOn(d) && d > today) return "★ Goal";
     if (d === today && doneToday) { const e = todayEntries.find((x) => x.kind !== "rest") ?? todayEntries[0]; return `✓ ${e.kind === "rest" ? "Rest" : first(e.what)}`; }
-    if (d === today) return todayTitle ? first(todayTitle) : "-";
+    if (d === today) return waitDay ? "Free" : todayTitle ? first(todayTitle) : "-";
     if (d < today) { const e = entriesOn(d).find((x) => x.kind !== "rest"); return e ? `✓ ${first(e.what)}` : kindOf(d) === "rest" ? "Rest" : "-"; }
     const it = plannedAt(d);
     if (!it) return "-";
@@ -117,7 +122,7 @@ export default function DayView({ date }: { date: string }) {
 
   const touring = !!plan?.items.some((i) => i.kind === "tour");
   // the tour green light only matters when a tour is close: up next today, or in the next 2 days (never while traveling)
-  const soon = [...(!doneToday && (next.type === "item" || next.type === "calm") ? [next.item] : []), ...upcoming.slice(0, 2)];
+  const soon = [...(!doneToday && !waitDay && (next.type === "item" || next.type === "calm") ? [next.item] : []), ...[1, 2].map((k) => plannedAt(addDays(today, k))).filter((x): x is NonNullable<typeof x> => !!x)];
   const tourSoon = !state.travel && soon.some((i) => i.kind === "tour");
   const gl = isToday && tourSoon ? greenLight(state, log, touring) : null;
   const primary = primaryArea(areas);
@@ -209,7 +214,7 @@ export default function DayView({ date }: { date: string }) {
               )}
               <div className="note">
                 You&apos;re good for today.
-                {next.type === "item" ? <> Up next tomorrow: <strong>{todayTitle}</strong>.</> : next.type === "complete" ? " That finishes the set." : ""}
+                {next.type === "item" ? <> Up next {nextPlaced && nextPlaced !== addDays(today, 1) ? parse(nextPlaced).toLocaleDateString("en-US", { weekday: "long" }) : "tomorrow"}: <strong>{todayTitle}</strong>.</> : next.type === "complete" ? " That finishes the set." : ""}
               </div>
               {(next.type === "item" || next.type === "calm") && (
                 <div className="row"><button onClick={doNext}>Do {first(todayTitle) || "the next one"} today anyway</button></div>
@@ -238,7 +243,16 @@ export default function DayView({ date }: { date: string }) {
                   </div>
                 </>
               )}
-              {next.type === "item" && (
+              {next.type === "item" && waitDay && (
+                <>
+                  <div className="label">Today · nothing planned</div>
+                  <div className="title">Free day</div>
+                  <div className="note">Up next {parse(waitDay).toLocaleDateString("en-US", { weekday: "long" })}: <strong>{todayTitle}</strong>. Rest, or log anything you do.</div>
+                  <div className="row"><button onClick={doNext}>Do {first(todayTitle) || "it"} today instead</button></div>
+                  <LogShortcuts inline />
+                </>
+              )}
+              {next.type === "item" && !waitDay && (
                 <>
                   <div className="label">Up next · {next.item.day}{state.travel ? " · travel mode" : programTag}</div>
                   <div className="title">{todayTitle}</div>

@@ -65,7 +65,7 @@ Same layout for past, today and future; only the contents change. Future days gr
 | Tile | Component | Shown |
 |---|---|---|
 | Header: ‹ day ›, Back to today, Ask coach | `DayView` | always |
-| Day strip (7 tiles centred on the selected day; rest = dashed grey, tour = accent, selected = filled) | `DayView` | always |
+| Day strip (7 tiles centred on the selected day; rest = dashed grey, tour = accent, selected = filled; days ahead show the plan item written for that day - `placeItems`, a free day shows "-") | `DayView` | always |
 | Up next (calm-down / plan item / no plan / week done) | `DayView` | today |
 | Done card (what was logged, rundown) | `DayView` | past days |
 | Planned card (disabled Done / Skip, rundown) | `DayView` | future days |
@@ -229,3 +229,4 @@ Still open:
 - 2026-11-30: Trips (migration 0014): plan trips ahead (place, dates, gym or not, jogging); Plan page card with "Plan around it" (asks the coach to adapt the program weeks the trip touches), Today banner when one starts (offers travel mode), a plane marker on trip days in the day strip, `add_trip` coach tool, and trips in the coach's context (`lib/trips.ts`).
 - 2026-12-02: Coach pane: fixed text running off the right edge (long suggestion pills widened the pane's column); the message box grows as you type (`AutoTextarea`, also in Coach topics; Enter sends on a computer, new line on a phone) and keeps a half-typed message across reloads; after 8 hours of quiet (1 hour when a button brings a new subject) the coach opens a fresh chat with a one-tap "Continue" link to the last one.
 - 2026-12-02: Watch import: activities saved by an earlier import that still match nothing (gym, overland) count as "already in", so a re-run only lists what is new.
+- 2026-12-03: Today/day pages: days ahead follow the plan's day labels (`placeItems` / `labelDate` in `lib/rules.ts`) instead of one item per day from tomorrow, so "Sat 12/5 Resort" sits on Saturday. When Up next is written for a later day, Today shows "Free day - Up next Saturday: ..." with "Do it today instead". A weekday more than 2 days off is a missed day and the plan just moves on.
