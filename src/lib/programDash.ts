@@ -1,6 +1,6 @@
 // The program dashboard: where you stand against the goal (traffic-light gauges) and the whole plan as phase tiles,
 // each with its weeks as a Monday-Sunday grid (what's planned, what got done). Pure rules; the screen is ProgramDashboard.
-import type { AppData, PlanItem, Program } from "./types";
+import type { ActivityKind, AppData, PlanItem, Program } from "./types";
 import { addDays } from "./rules";
 import { areaFlares } from "./flares";
 import { daysBetween } from "./format";
@@ -8,7 +8,7 @@ import { effectivePhases, evaluateCriteria, mondayOf, programPosition, weekRange
 import { countable, itemsInWeek, matchWeek, programHealth, storedWeek, weekPlan, weekStatus, type Tone, type WeekSource, type WeekState } from "./programWeeks";
 
 export type CellState = "done" | "missed" | "today" | "upcoming" | "rest" | "off";
-export type Cell = { goal?: boolean; date: string | null; short: string; title: string; kind: PlanItem["kind"] | "none"; state: CellState };
+export type Cell = { goal?: boolean; date: string | null; short: string; title: string; kind: PlanItem["kind"] | "none"; state: CellState; icon?: ActivityKind };
 export type WeekRow = { week: number; start: string | null; end: string | null; source: WeekSource; cells: Cell[]; logged: number; planned: number; state: WeekState | null; isNow: boolean };
 export type PhaseTile = {
   index: number; name: string; focus: string; outcome?: string; startWeek: number; endWeek: number;
@@ -32,6 +32,14 @@ export function shortTitle(it: PlanItem, workoutName?: (id: string) => string | 
     if (/^rest/.test(l)) return "Rest";
     return t.split(" ")[0];
   }).join("+");
+}
+
+/** The grid icon for a plan day: tours, resort ski days, rest days and library workouts. Runs, bikes and the like get none. */
+export function iconFor(it: PlanItem, short: string): ActivityKind | undefined {
+  if (it.kind === "tour") return "tour";
+  if (/resort/i.test(short) || /resort/i.test(it.title)) return "resort";
+  if (it.kind === "rest") return "rest";
+  return it.workout_ids.length ? "workout" : undefined;
 }
 
 /** The seven days of a program week with what's planned on each and how it went. */
@@ -58,7 +66,7 @@ function weekRow(data: AppData, p: Program, week: number, today: string): WeekRo
     if (!it && date && date === p.target_date) return { date, short: "★ Goal", title: p.title, kind: "tour", state: date < today ? "done" : date === today ? "today" : "upcoming", goal: true };
     if (!it) return { date, short: "", title: "", kind: "none", state: "off" };
     const short = shortTitle(it, nameOf);
-    const base = { date, short, title: it.title, kind: it.kind };
+    const base = { date, short, title: it.title, kind: it.kind, icon: iconFor(it, short) };
     if (it.kind === "rest") {
       if (!bonus.has(it.key)) return { ...base, state: "rest" };
       planned++; logged++; // did the optional activity: it counts
