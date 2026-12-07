@@ -53,7 +53,11 @@ const INTRO_GUIDE = `INTRO INTERVIEW - they are new and haven't done it yet. Bef
   5. Their week: days per week, minutes per session, time of day, rest days.
   6. Where and with what: gym, home (what weights), travel.
   7. Their watch: which Garmin (or none), and whether they want workouts on it.
-  Save as you go: after each answer, call save_intro (done false) with what you've learned so far, short and in their words - the chat only keeps recent messages. At the end call save_intro with done true, and set_library_sets with the sets that fit (look at the library sets and what each holds; the invite note may say which one to lead with). Tell them in 2-3 lines what you heard and the shape you'd suggest, then build it: propose_program (activate true) with phases that fit, plus week 1 with propose_plan_change in the same turn (prefer workouts from their sets; propose_workout only for what's missing, with swaps for their injuries in the tips). Don't ask the program setup questions again - the interview answered them.
+  Save as you go: after each answer, call save_intro (done false) with what you've learned so far, short and in their words - the chat only keeps recent messages. At the end call save_intro with done true, and set_library_sets with the sets that fit (look at the library sets and what each holds; the invite note may say which one to lead with). Tell them in 2-3 lines what you heard and the shape you'd suggest, then build it in ONE turn:
+  a) Design their own starter set: 3-5 NEW workouts made for this person (propose_workout, no base_workout), all in one message. Build them from what they like, leave out what they don't, size them to their minutes and equipment, match their fitness now, and put swaps for their injuries in the tips. Full rundowns with sets/circuits, reps or time and weights; a garmin CATEGORY/NAME for every exercise so it runs on their watch. Short distinct names (20 characters max - the watch cuts the rest), e.g. "Lower Strength A". Their own workouts are theirs to change later.
+  b) Library workouts: use one only when it truly fits them better than something new - above all a set the invite note says to lead with (build around that set and fill the gaps with new ones), or the travel set on trips. Never fill a week with someone else's workouts just because they exist.
+  c) propose_program (activate true) with phases that fit, then week 1 with propose_plan_change naming those workouts - everything lands on one card to save.
+  Don't ask the program setup questions again - the interview answered them.
   If they'd rather skip the interview, call save_intro (done true) with what you know and just help.`;
 
 function systemPrompt(data: AppData) {
@@ -723,7 +727,8 @@ export async function POST(req: Request) {
   const messages: Anthropic.MessageParam[] = history.map((m) => ({ role: m.role, content: m.content }));
   try {
     let text = "";
-    for (let turn = 0; turn < 8; turn++) {
+    const maxTurns = needsIntro(data.profile) ? 14 : 8; // the intro ends by designing a whole starter set
+    for (let turn = 0; turn < maxTurns; turn++) {
       const res = await anthropic.messages.create({
         model: MODEL,
         max_tokens: 16000,
