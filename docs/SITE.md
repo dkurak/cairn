@@ -81,7 +81,7 @@ Same layout for past, today and future; only the contents change. Future days gr
 | Quick check-in (overall feel + one tap per pain area, exact 0-10, add area) | `QuickCheck.tsx` | all days (disabled in the future) |
 | AI recap with next steps | `Recap.tsx` -> `/api/recap` | today |
 | Meet your coach (Start the intro) - in place of "No plan yet" | `DayView` | today, someone new with no plan until the intro is done (`needsIntro`) |
-| Log something else (a tour / a workout / rest day): a row inside the Up next / Done card (`LogShortcuts inline`) | `DayView` | today |
+| Log something else: four icon tiles - Tour, Resort, Workout, Rest (`LogShortcuts`, icons from `ActivityIcon`) inside the Up next / Done card | `DayView` | today |
 | Notes (that day's entries, editable) | `RecentList.tsx` | other days |
 
 ### Plan `/plan`
@@ -102,7 +102,7 @@ What you're working toward, this week, and the two switches. Everything you've d
 One layout (`program/[id]/layout.tsx`) so the top never changes while you move around; only the week below swaps.
 1. **Program** card: status, how it's going (with reasons), progress, goal, actions (Build this week / Use the draft / Check in, Adjust this week, Plan ahead, Re-plan the rest, Change program, Pause, ...) and a "Program details" fold (type, dates, equipment, notes, "done when" checks).
 2. **Where you stand** (`ProgramDashboard`, rules in `lib/programDash.ts`): traffic-light gauges - Consistency (planned sessions done), the main area's pain (flaring / calm days), Planned ahead, Goal day countdown (milestones: done-when checks) - plus the overall health tag and reasons.
-3. **The plan** (`ProgramDashboard`): one tile per phase (Now / Next / Done, sessions done) with its goal, "Coming out" and its weeks as a Monday-Sunday grid: each day shows the short workout name, green check = done, red = missed, gold edge = tour, dashed = rest, "★ Goal" on the event day; tap a day for that day, a week label for that week. Replaced the old phase pills (`PhaseExplorer`, deleted).
+3. **The plan** (`ProgramDashboard`): one tile per phase (Now / Next / Done, sessions done) with its goal, "Coming out" and its weeks as a Monday-Sunday grid: each day shows an icon (`ActivityIcon`: skier up = tour, skier down = resort, couch = rest, dumbbell = library workout; `iconFor` in `lib/programDash.ts`) over the short workout name, green check = done, red = missed, gold edge = tour, dashed = rest, "★ Goal" on the event day; tap a day for that day, a week label for that week. Replaced the old phase pills (`PhaseExplorer`, deleted).
 4. **Week** (`WeekView`, the landing is the current week): heading with prev/next; "This week" (status, stats, the redraft / adjust buttons - the coach does the rebuilding), Logged this week, Versions; and **The plan**: one short row per day, tap a day to open its workout tiles. A drafted week shows a Draft tag and the coach's "Why".
 The "You're set" tile on Today and Plan is the way in: its title, each week dot and "See the whole plan" link here.
 
@@ -235,6 +235,7 @@ Still open:
 - 2026-11-30: Workout cards end with one footer (`cardfoot`): "Change this workout with the coach" (opens the coach with suggestion pills, nothing sent - `suggestCoach`) and "Or log:" shortcuts; a day that already has entries says "+ Log more" instead of a big button.
 - 2026-11-30: Top bar: the page title replaces the "Cairn" wordmark, **Ask coach** is a top-bar button on every page (opens the coach with that page's suggestion as a tappable pill - `usePageMeta` / `PageHeader` register it; the per-page Ask coach buttons and title rows are gone), and Home / Traveling is a quiet chip that opens a short explanation (`ModeMenu` in `Shell.tsx`). History's "This week" is now "Last 7 days" with today at the far right.
 - 2026-11-30: Trips (migration 0014): plan trips ahead (place, dates, gym or not, jogging); Plan page card with "Plan around it" (asks the coach to adapt the program weeks the trip touches), Today banner when one starts (offers travel mode), a plane marker on trip days in the day strip, `add_trip` coach tool, and trips in the coach's context (`lib/trips.ts`).
+- 2026-12-07: Activity icons (`ActivityIcon.tsx`, one colour): "Or log" is now four tap tiles (Tour, Resort, Workout, Rest) and the program plan grid shows an icon on each day.
 - 2026-12-07: Resort ski is its own activity (`RESORT` in `lib/rules.ts`): "Resort ski" in the log sheet and the "Or log: tour · resort · workout · rest" shortcuts, vert on resort days (log and edit), plan days titled "Resort ski ..." get credit and a ski-blue edge in the program grid, and the coach plans resort days as real ski sessions (never rest).
 - 2026-12-07: Resort days get credit: "resort" is an activity word for plan matching, and an optional activity on a rest day turns green (counts) when it was logged (`matchWeek` bonus).
 - 2026-12-07: Quick workout descriptions (migration 0016, `/api/describe`, `Describe.tsx`): one line under every workout name, tap for more, tap an exercise for how to do it.

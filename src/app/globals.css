@@ -539,8 +539,14 @@ div.dayrow > .dr-head { cursor: default; }
 .dr-body { display: grid; gap: 8px; padding: 0 0 12px 52px; }
 details.more > summary { cursor: pointer; color: var(--accent); }
 details.more { display: grid; gap: 8px; }
-.logelse { gap: 4px 14px; flex-wrap: nowrap; white-space: nowrap; }
-.logelse .note { margin-right: -4px; }
+/* "Or log something else": four icon tiles (ActivityIcon) */
+.logelse { gap: 6px; }
+.logtiles { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+.logtiles button { display: grid; justify-items: center; gap: 2px; padding: 8px 0 6px; border: 1px solid var(--line); border-radius: 10px; background: var(--bg); color: var(--accent); font-size: .85rem; font-weight: 600; }
+.logtiles button:hover, .logtiles button:focus-visible { border-color: var(--accent); }
+.logtiles .aicon { font-size: 1.7rem; }
+.wc .aicon { font-size: 1.1rem; }
+.wc .wci { display: inline-flex; align-items: center; gap: 2px; }
 
 /* versatility */
 .legend { display: flex; flex-wrap: wrap; gap: 6px 14px; margin: 0; padding: 0; list-style: none; font-size: .86rem; }
@@ -623,6 +629,8 @@ details.more { display: grid; gap: 8px; }
 @media (max-width: 600px) {
   .wrow { grid-template-columns: 38px repeat(7, minmax(0, 1fr)); gap: 3px; }
   .wc { font-size: .6rem; letter-spacing: -.02em; overflow-wrap: normal; word-break: keep-all; padding: 1px; }
+  .wc .aicon { font-size: .9rem; }
+  .wc .wci { gap: 0; }
   .ptile2 { padding: 10px 8px; }
 }
 

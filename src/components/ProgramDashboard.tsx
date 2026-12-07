@@ -1,6 +1,7 @@
 "use client";
 // The program at a glance: traffic-light gauges (how you're doing against the goal) and the whole plan as one tile
 // per phase, each with its weeks as a Monday-Sunday grid. Stays on every program page; the week detail sits below it.
+import ActivityIcon from "./ActivityIcon";
 import Link from "next/link";
 import { useApp } from "./AppProvider";
 import { programHref } from "./Programs";
@@ -15,7 +16,9 @@ const hrefFor = (d: string | null, today: string) => (!d ? undefined : d === tod
 function CellView({ c, today }: { c: Cell; today: string }) {
   const href = hrefFor(c.date, today);
   const cls = `wc ${c.state}${c.kind === "tour" ? " tour" : /resort/i.test(c.short) ? " ski" : ""}${c.goal ? " goal" : ""}`;
-  const inner = c.state === "off" ? null : <>{c.state === "done" && !c.goal && <span aria-hidden="true">✓ </span>}{c.short}</>;
+  const check = c.state === "done" && !c.goal;
+  // icon (and the done check) on top, the short name under it
+  const inner = c.state === "off" ? null : <>{(c.icon || check) && <span className="wci">{c.icon && <ActivityIcon kind={c.icon} />}{check && <span aria-hidden="true">✓</span>}</span>}<span>{c.short}</span></>;
   const label = c.state === "off" ? undefined : `${c.title}${c.state === "done" ? " (done)" : c.state === "missed" ? " (not logged)" : ""}`;
   return href && c.state !== "off" ? <Link href={href} className={cls} title={label}>{inner}</Link> : <span className={cls} title={label}>{inner}</span>;
 }

@@ -1,3 +1,5 @@
+/** The activity icons (ActivityIcon.tsx). */
+export type ActivityKind = "tour" | "resort" | "rest" | "workout";
 export type Phase = "calm" | "build";
 export type EntryKind = "workout" | "tour" | "rest";
 export type PlanKind = "home" | "travel" | "calm";

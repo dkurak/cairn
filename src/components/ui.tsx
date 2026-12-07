@@ -2,6 +2,7 @@
 // Small shared pieces, so the same thing looks and behaves the same everywhere.
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { FEELS, type Feel } from "@/lib/types";
+import ActivityIcon from "./ActivityIcon";
 import { RESORT, painClass, defaultWorkoutName } from "@/lib/rules";
 import { useApp } from "./AppProvider";
 
@@ -99,25 +100,15 @@ export function FeelPicker({ value, onChange, allowClear = true, label = "How yo
 /** The "Log something else" card (today, and anywhere you want a quick log). */
 export function LogShortcuts({ date, inline }: { date?: string; inline?: boolean }) {
   const { data, openLog } = useApp();
-  if (inline) {
-    return (
-      <div className="row logelse" role="group" aria-label="Log something else">
-        <span className="note">Or log:</span>
-        <button className="link" onClick={() => openLog({ whats: ["Tour"], date })}>tour</button>
-        <button className="link" onClick={() => openLog({ whats: [RESORT], date })}>resort</button>
-        <button className="link" onClick={() => openLog({ whats: [defaultWorkoutName(data)], date })}>workout</button>
-        <button className="link" onClick={() => openLog({ whats: ["Rest"], rest: true, date })}>rest</button>
-      </div>
-    );
-  }
-  return (
-    <SectionCard title="Log something else">
-      <div className="row">
-        <button onClick={() => openLog({ whats: ["Tour"], date })}>Log a tour</button>
-        <button onClick={() => openLog({ whats: [RESORT], date })}>Resort ski</button>
-        <button onClick={() => openLog({ whats: [defaultWorkoutName(data)], date })}>Log a workout</button>
-        <button onClick={() => openLog({ whats: ["Rest"], rest: true, date })}>Rest day</button>
-      </div>
-    </SectionCard>
+  // four tap tiles, icon over word: big enough for cold fingers, and they fit any phone
+  const tiles = (
+    <div className="logtiles" role="group" aria-label="Log something else">
+      <button type="button" onClick={() => openLog({ whats: ["Tour"], date })}><ActivityIcon kind="tour" />Tour</button>
+      <button type="button" onClick={() => openLog({ whats: [RESORT], date })}><ActivityIcon kind="resort" />Resort</button>
+      <button type="button" onClick={() => openLog({ whats: [defaultWorkoutName(data)], date })}><ActivityIcon kind="workout" />Workout</button>
+      <button type="button" onClick={() => openLog({ whats: ["Rest"], rest: true, date })}><ActivityIcon kind="rest" />Rest</button>
+    </div>
   );
+  if (inline) return <div className="stack0 logelse"><span className="note">Or log something else</span>{tiles}</div>;
+  return <SectionCard title="Log something else">{tiles}</SectionCard>;
 }
