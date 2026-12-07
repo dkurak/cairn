@@ -45,8 +45,8 @@ Owner/admin: Dave. Other users (family, friends) can sign up and log their own w
 - Every log entry can be edited later (notes at minimum).
 
 ## Data model (Supabase)
-- `profiles` (id = auth.users.id, display_name, role: 'admin' | 'member', goals text + goals_updated_at (0006, set by the coach's set_goals), created_at)
-- `workouts` (id, name, category, owner_id null = shared library, steps jsonb (Garmin), rundown jsonb (display), notes, version, change_note, updated_at, updated_by)
+- `profiles` (id = auth.users.id, display_name, role: 'admin' | 'member', goals text + goals_updated_at (0006, set by the coach's set_goals), created_at; 0015: onboarded_at (null = intro interview to do), intro jsonb, coach_note (from whoever invited them), library text[] (shared workout sets they use, null = all))
+- `workouts` (id, name, category, owner_id null = shared library, collection (0015: the shared set, null = category), steps jsonb (Garmin), rundown jsonb (display), notes, version, change_note, updated_at, updated_by)
 - `workout_versions` (snapshot per version, written by trigger; restore from the Library) and `garmin_exports` (user_id, workout_id, version last downloaded for the watch)
 - `plans` (id, owner_id, name, kind: 'home' | 'travel' | 'calm', items jsonb: [{key, day, title, workout_ids[], kind: 'workout'|'tour'|'rest', note}], program_id + program_week (0007))
 - `programs` (0007): goal programs - title, goal, kind 'event' (target_date) | 'ongoing' | 'milestone' (done when criteria - pain streaks, sessions, a clean tour - are met; e.g. rehab), weeks, days_per_week, status idea|active|paused|done (one active), phases [{name, weeks, focus}], preferences. Event phases are stretched/trimmed at the front so the taper ends at the event; weeks run Monday-Sunday and a Monday/Tuesday event ends training the Sunday before, so the taper is the week right before it (`trainingEnd` in `src/lib/programs.ts`)

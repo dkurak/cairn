@@ -100,11 +100,9 @@ export default function AppProvider({ initial, children }: { initial: AppData; c
       const target = workoutSaveTarget(p, data);
       if (target === "update_own" || target === "update_shared") {
         // RLS also enforces this: shared rows are admin-only
-        await writeWorkout(sb, { name: p.name, category: p.category, rundown: p.blocks, ...(p.steps ? { steps: p.steps } : {}), notes: p.notes, change_note: p.reason, updated_by: uid }, p.base_id!);
+        await writeWorkout(sb, { name: p.name, category: p.category, rundown: p.blocks, ...(p.steps ? { steps: p.steps } : {}), notes: p.notes, change_note: p.reason, updated_by: uid, ...(target === "update_shared" && p.set ? { collection: p.set } : {}) }, p.base_id!);
       } else {
-        let name = p.name;
-        for (let n = 2; workouts.some((w) => w.owner_id === uid && w.name === name); n++) name = `${p.name} (${n})`;
-        const row = await writeWorkout(sb, { owner_id: uid, name, category: p.category, steps: p.steps ?? [], rundown: p.blocks, notes: p.notes, change_note: p.reason, updated_by: uid });
+        const row = await newWorkout(p);
         if (target === "fork") {
           // member changed a shared workout: point their own plans at the new private version
           for (const pl of plans.filter((x) => x.owner_id === uid && x.items.some((i) => i.workout_ids.includes(p.base_id!)))) {
@@ -145,13 +143,16 @@ export default function AppProvider({ initial, children }: { initial: AppData; c
     /** workouts designed for a plan are saved first (as this person's own); returns "new:<name>" -> real id */
     async function createWorkouts(list: WorkoutProposal[] | undefined) {
       const ids = new Map<string, string>();
-      for (const w of list ?? []) {
-        let name = w.name;
-        for (let n = 2; workouts.some((x) => x.owner_id === uid && x.name === name); n++) name = `${w.name} (${n})`;
-        const row = await writeWorkout(sb, { owner_id: uid, name, category: w.category, steps: w.steps ?? [], rundown: w.blocks, notes: w.notes, change_note: w.reason, updated_by: uid });
-        ids.set(`new:${w.name}`, row.id);
-      }
+      for (const w of list ?? []) ids.set(`new:${w.name}`, (await newWorkout(w)).id);
       return ids;
+    }
+    /** a brand new workout: this person's own, or (admin, shared: true) the shared library's, in its set. Names stay unique where it lands. */
+    async function newWorkout(w: WorkoutProposal) {
+      const shared = !!w.shared && data.profile.role === "admin";
+      const owner = shared ? null : uid;
+      let name = w.name;
+      for (let n = 2; workouts.some((x) => x.owner_id === owner && x.name === name); n++) name = `${w.name} (${n})`;
+      return writeWorkout(sb, { owner_id: owner, name, category: w.category, steps: w.steps ?? [], rundown: w.blocks, notes: w.notes, change_note: w.reason, updated_by: uid, ...(w.set ? { collection: w.set } : {}) }); // writeRow drops collection if 0015 isn't applied
     }
     /** swap "new:<name>" ids for the real ids of the workouts just created (a function declaration: it's used above, before this point) */
     function remap(items: PlanItem[], ids: Map<string, string>): PlanItem[] {

@@ -1,6 +1,6 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
-import type { AppData, EntryKind, Feel, LogEntry, Phase, PlanItem, PlanState, Program, ProgramWeekVersion, TravelInfo } from "./types";
-import { FEELS } from "./types";
+import type { AppData, EntryKind, Feel, Intro, LogEntry, Phase, PlanItem, PlanState, Program, ProgramWeekVersion, TravelInfo } from "./types";
+import { FEELS, INTRO_FIELDS } from "./types";
 import { activePlan, doneMap, matchAhead, nextInCycle, planOf, primaryArea, todayISO, upNext } from "./rules";
 import { programPosition } from "./programs";
 import { storedWeek } from "./programWeeks";
@@ -47,6 +47,14 @@ export async function loadAll(sb: SupabaseClient, userId: string): Promise<AppDa
   // the personal profile and weight history need migration 0013
   const about = await sb.from("profiles").select("birth_date, height_in, target_weight_lb, interests").eq("id", userId).single();
   if (!about.error && about.data) Object.assign(profile.data as object, about.data);
+  // the intro interview, the coach note and workout sets need migration 0015
+  const people = await sb.from("profiles").select("onboarded_at, intro, coach_note, library").eq("id", userId).single();
+  if (!people.error && people.data) Object.assign(profile.data as object, people.data);
+  const sets = await sb.from("workouts").select("id, collection");
+  if (!sets.error && workoutRows) {
+    const setOf = new Map((sets.data ?? []).map((r: { id: string; collection: string | null }) => [r.id, r.collection]));
+    workoutRows = workoutRows.map((w) => ({ ...w, collection: setOf.get(w.id) ?? null }));
+  }
   // planned trips need migration 0014
   const trips = await sb.from("trips").select("id, place, start_date, end_date, gear, jog, notes").eq("user_id", userId).order("start_date");
   const weights = await sb.from("weight_log").select("id, date, weight_lb").eq("user_id", userId).order("date", { ascending: false }).limit(1000);
@@ -228,6 +236,22 @@ export async function updateEntry(sb: SupabaseClient, id: string, patch: Partial
 export async function setGoals(sb: SupabaseClient, userId: string, goals: string) {
   const { error } = await sb.from("profiles").update({ goals: goals.trim().slice(0, 1500), goals_updated_at: new Date().toISOString() }).eq("id", userId);
   if (error) throw new Error(/goals/.test(error.message) ? "Goals need a database update (migration 0006) first." : error.message);
+}
+
+const PEOPLE_MISSING = "This needs a database update (migration 0015) first.";
+
+/** Save what the intro interview learned (merged into what's there). `done` marks the interview finished. */
+export async function saveIntro(sb: SupabaseClient, userId: string, intro: Intro, prev: Intro = {}, done = true) {
+  const clean: Intro = { ...prev };
+  for (const k of INTRO_FIELDS) if (typeof intro[k] === "string") clean[k] = intro[k]!.trim().slice(0, 600);
+  const { error } = await sb.from("profiles").update({ intro: clean, ...(done ? { onboarded_at: new Date().toISOString() } : {}) }).eq("id", userId);
+  if (error) throw new Error(/intro|onboarded_at/.test(error.message) ? PEOPLE_MISSING : error.message);
+}
+
+/** Which shared workout sets they use (null = every set). */
+export async function setLibrarySets(sb: SupabaseClient, userId: string, sets: string[] | null) {
+  const { error } = await sb.from("profiles").update({ library: sets }).eq("id", userId);
+  if (error) throw new Error(/library/.test(error.message) ? PEOPLE_MISSING : error.message);
 }
 
 export async function deleteEntry(sb: SupabaseClient, id: string) {

@@ -1,6 +1,8 @@
 "use client";
 import { useEffect, useMemo, useState } from "react";
 import { useApp } from "@/components/AppProvider";
+import { IntroCard, SetsCard } from "@/components/AboutYou";
+import People from "@/components/People";
 import { ConfirmButton, PageHeader, SectionCard } from "@/components/ui";
 import { setGoals } from "@/lib/actions";
 import { shortDate } from "@/lib/format";
@@ -103,6 +105,9 @@ export default function Account() {
         </div>
       </SectionCard>
 
+      <IntroCard />
+      <SetsCard />
+
       <SectionCard title="Weight" aside={latest ? `${latest.weight_lb} lb · ${shortDate(latest.date)}` : undefined}>
         <div className="weightline">
           {latest ? <strong>{latest.weight_lb} lb</strong> : <span className="empty">No weight logged yet.</span>}
@@ -144,6 +149,8 @@ export default function Account() {
           {msg && <span className={msg.ok ? "note" : "status"} role="status">{msg.text}</span>}
         </form>
       </SectionCard>
+
+      {p.role === "admin" && <People />}
     </div>
   );
 }

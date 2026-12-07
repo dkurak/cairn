@@ -5,6 +5,8 @@ import { PageHeader, SectionCard } from "@/components/ui";
 import WorkoutHistory from "@/components/WorkoutHistory";
 import WorkoutTile from "@/components/WorkoutTile";
 import { WatchCard } from "@/components/Watch";
+import Link from "next/link";
+import { myWorkouts, pickedSets, sharedSets } from "@/lib/sets";
 
 export default function Library() {
   const { data } = useApp();
@@ -12,8 +14,12 @@ export default function Library() {
   const [cat, setCat] = useState("All");
   const [open, setOpen] = useState<string | null>(null);
   const [history, setHistory] = useState<string | null>(null);
-  const cats = useMemo(() => ["All", ...[...new Set(data.workouts.map((w) => w.category))].sort()], [data.workouts]);
-  const list = data.workouts.filter((w) => (cat === "All" || w.category === cat) && w.name.toLowerCase().includes(q.toLowerCase()));
+  const [everything, setEverything] = useState(false);
+  // your sets only (Profile > Workout sets), unless you ask to see everything
+  const narrowed = pickedSets(data.profile);
+  const base = useMemo(() => (everything || !narrowed ? data.workouts : myWorkouts(data)), [everything, narrowed, data]);
+  const cats = useMemo(() => ["All", ...[...new Set(base.map((w) => w.category))].sort()], [base]);
+  const list = base.filter((w) => (cat === "All" || w.category === cat) && w.name.toLowerCase().includes(q.toLowerCase()));
 
   return (
     <div className="page">
@@ -23,6 +29,13 @@ export default function Library() {
       <div className="pills" role="group" aria-label="Category">
         {cats.map((c) => <button key={c} type="button" aria-pressed={cat === c} onClick={() => setCat(c)}>{c}</button>)}
       </div>
+      {narrowed && (
+        <p className="note m0">
+          {everything ? "Showing every shared set. " : `Showing your sets (${data.profile.library!.join(", ")}) and your own workouts. `}
+          <button className="link" onClick={() => setEverything(!everything)}>{everything ? "Just mine" : `Show all ${sharedSets(data.workouts).length} sets`}</button>
+          {" · "}<Link href="/account">Change sets</Link>
+        </p>
+      )}
       <SectionCard>
         <ul className="list">
           {list.map((w) => (

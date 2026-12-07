@@ -17,6 +17,10 @@ export type WorkoutProposal = {
   steps?: GarminStep[];
   /** things the watch version can't match exactly */
   garmin_warnings?: string[];
+  /** admin only: a new workout goes to the shared library (migration 0015) */
+  shared?: boolean;
+  /** admin only: the shared set it belongs to */
+  set?: string;
 };
 export type PlanProposal = {
   type: "plan";
@@ -79,11 +83,11 @@ export type Proposal = WorkoutProposal | PlanProposal | ProgramProposal | Progra
  * - fork: member changing a shared workout -> private copy, swapped into their own plans
  * - new: brand new workout (or an explicit copy)
  */
-export type SaveTarget = "update_own" | "update_shared" | "fork" | "new";
+export type SaveTarget = "update_own" | "update_shared" | "fork" | "new" | "new_shared";
 
 export function workoutSaveTarget(p: WorkoutProposal, data: AppData): SaveTarget {
   const base = p.base_id ? data.workouts.find((w) => w.id === p.base_id) : undefined;
-  if (!base || p.mode === "copy") return "new";
+  if (!base || p.mode === "copy") return p.shared && data.profile.role === "admin" ? "new_shared" : "new";
   if (base.owner_id === data.profile.id) return "update_own";
   if (base.owner_id === null && data.profile.role === "admin") return "update_shared";
   return "fork";
@@ -94,4 +98,5 @@ export const SAVE_TARGET_NOTE: Record<SaveTarget, string> = {
   update_shared: "Updates the shared library workout - everyone using it sees the change.",
   fork: "Saves your own version and swaps it into your plan. The shared one stays as is.",
   new: "Saves as a new workout.",
+  new_shared: "Adds it to the shared library - everyone who uses its set sees it.",
 };

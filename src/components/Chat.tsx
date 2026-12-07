@@ -1,6 +1,7 @@
 "use client";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
+import { needsIntro } from "@/lib/sets";
 import { useApp } from "./AppProvider";
 import { defaultWorkoutName } from "@/lib/rules";
 import ProposalCard from "./ProposalCard";
@@ -28,6 +29,8 @@ const STARTERS: { label: string; text: string; send: boolean }[] = [
   { label: "Plan my week", text: "Let's plan my week.", send: true },
   { label: "My goals", text: "I want to talk about my goals.", send: true },
 ];
+// someone new: the intro interview first
+const INTRO_STARTERS = [{ label: "Start my intro", text: "Hi! I'm new - let's do my intro interview." }, { label: "Skip it - just help me plan", text: "I'd rather skip the intro - just help me plan a week." }];
 
 // After this long without a message the coach opens on a fresh chat (the old one is one tap away).
 const STALE_MS = 8 * 3600_000;
@@ -288,7 +291,7 @@ export default function Chat() {
       </div>
       <div className={`starters${hints.length ? " hinting" : ""}`} role="group" aria-label="Ask the coach">
         {hints.map((h) => <button key={h} type="button" className="hint" disabled={busy} onClick={() => void send(h)} title="Tap to ask">{h}</button>)}
-        {!hints.length && STARTERS.map((st) => (
+        {!hints.length && (needsIntro(data.profile) ? INTRO_STARTERS : STARTERS).map((st) => (
           <button key={st.label} type="button" disabled={busy} onClick={() => void send(st.text)}>{st.label}</button>
         ))}
       </div>

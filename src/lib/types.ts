@@ -16,6 +16,8 @@ export type Workout = {
   notes: string;
   version: number;
   updated_at: string;
+  /** migration 0015: the shared set it belongs to (null = its category) */
+  collection?: string | null;
 };
 
 /** Which version of a workout this person last downloaded for their watch. */
@@ -148,6 +150,17 @@ export type Profile = {
   id: string; display_name: string; role: "admin" | "member"; goals?: string; goals_updated_at?: string | null;
   /** migration 0013 */
   birth_date?: string | null; height_in?: number | null; target_weight_lb?: number | null; interests?: string;
+  /** migration 0015. onboarded_at: null = intro interview not done yet; undefined = the column isn't there (treated as done) */
+  onboarded_at?: string | null; intro?: Intro; coach_note?: string;
+  /** shared workout sets they use (null/undefined = every set) */
+  library?: string[] | null;
+};
+/** What the coach's intro interview learned (all short, in their words). */
+export type Intro = Partial<Record<(typeof INTRO_FIELDS)[number], string>>;
+export const INTRO_FIELDS = ["likes", "dislikes", "injuries", "schedule", "equipment", "experience", "watch"] as const;
+export const INTRO_LABELS: Record<(typeof INTRO_FIELDS)[number], string> = {
+  likes: "Likes", dislikes: "Doesn't like", injuries: "Injuries and aches", schedule: "Schedule",
+  equipment: "Where and equipment", experience: "Experience and fitness now", watch: "Watch",
 };
 export type Trip = { id: string; place: string; start_date: string; end_date: string; gear: "gym" | "bodyweight"; jog: boolean; notes: string };
 export type WeightEntry = { id: string; date: string; weight_lb: number };

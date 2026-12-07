@@ -1,18 +1,19 @@
 import Anthropic from "@anthropic-ai/sdk";
 import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
-import { addPainArea, creditUpNext, loadAll, setGoals, logEntries, markDone, savePainCheck, setPhase, setTravel, skipUpNext, startNextWeek, clampPain } from "@/lib/actions";
+import { addPainArea, creditUpNext, loadAll, setGoals, logEntries, markDone, saveIntro, savePainCheck, setLibrarySets, setPhase, setTravel, skipUpNext, startNextWeek, clampPain } from "@/lib/actions";
 import { activePlan, checksFor, doneMap, itemWorkoutIds, primaryArea, sortedLog, todayISO, tours, upNext } from "@/lib/rules";
 import type { PlanProposal, ProgramProposal, ProgramWeeksProposal, Proposal, WorkoutProposal } from "@/lib/proposals";
 import { nudgeLine, programAhead, programHealth, programNudge, storedWeek } from "@/lib/programWeeks";
 import { digest, digestLine } from "@/lib/review";
-import { profileLine } from "@/lib/profile";
+import { introLines, profileLine } from "@/lib/profile";
+import { myWorkouts, needsIntro, normalizeSets, setOf, sharedSets, usesSet } from "@/lib/sets";
 import { tripsLine } from "@/lib/trips";
 import { activeProgram, needsNewWeek, programLine, programPosition } from "@/lib/programs";
 import { parseCriteria, parsePhases, parsePrefs, programChanges } from "@/lib/programInput";
 import { isGarminExercise, patchSteps, type GarminHint, type GarminStep } from "@/lib/garmin/steps";
 import { watchStatus } from "@/lib/garmin/status";
-import { FEELS, PAIN_SCALE, type AppData, type Feel, type PlanItem, type ProgramStatus } from "@/lib/types";
+import { FEELS, INTRO_FIELDS, PAIN_SCALE, type AppData, type Feel, type Intro, type PlanItem, type ProgramStatus } from "@/lib/types";
 
 export const maxDuration = 300; // building a week with new workouts can take a while
 
@@ -23,8 +24,8 @@ const anthropic = new Anthropic(); // reads ANTHROPIC_API_KEY (server only)
 function libraryText(data: AppData) {
   const usedIn = (id: string) =>
     data.plans.flatMap((pl) => pl.items.filter((i) => i.workout_ids.includes(id)).map((i) => `${pl.kind} ${i.day}`));
-  const ws = data.workouts.map((w) => {
-    const who = w.owner_id === null ? "shared" : w.owner_id === data.profile.id ? "theirs" : "other";
+  const ws = myWorkouts(data).map((w) => {
+    const who = w.owner_id === null ? `shared, set "${setOf(w)}"` : w.owner_id === data.profile.id ? "theirs" : "other";
     const used = usedIn(w.id);
     const ws = watchStatus(w, data);
     const watch = ws.kind === "update" ? `, v${w.version} - watch has v${ws.onWatch}` : ws.kind === "current" ? `, v${w.version} on watch` : `, v${w.version} not on watch`;
@@ -34,9 +35,30 @@ function libraryText(data: AppData) {
     return `### ${w.name} (${w.category}, ${who}${watch})${used.length ? ` - in plan: ${used.join(", ")}` : ""}
 ${w.notes ? `  notes: ${w.notes}\n` : ""}${blocks || "  (no rundown)"}`;
   });
-  return `WORKOUT LIBRARY - the full current content of every workout they can use. Rows are "exercise | sets_reps | tip". Block labels like "Circuit · 3 rounds" are set/circuit tiles; "list" means no label.
+  const sets = sharedSets(data.workouts);
+  const off = sets.filter((x) => !usesSet(data.profile, x.name));
+  const setsLine = `Shared workout sets: ${sets.map((x) => `${x.name} (${x.count})${usesSet(data.profile, x.name) ? "" : " - not used"}`).join(", ")}.${off.length ? " Workouts in sets they don't use are not listed below (except ones in their plans); turn a set on with set_library_sets if it fits them." : ""}`;
+  return `WORKOUT LIBRARY - the full current content of every workout they use. Rows are "exercise | sets_reps | tip". Block labels like "Circuit · 3 rounds" are set/circuit tiles; "list" means no label.
+${setsLine}
 ${ws.join("\n\n")}`;
 }
+
+/** The coach's intro interview for someone new (profiles.onboarded_at is null). */
+const INTRO_GUIDE = `INTRO INTERVIEW - they are new and haven't done it yet. Before any planning, get to know them, like a good coach's first session:
+  Ask ONE or TWO short questions per message, warm and casual, and react briefly to what they say. Skip anything they already told you (or the invite note covers - but check it). About 6-8 messages in all:
+  1. What they love doing (sports, outdoors, seasons) and what a great week of movement looks like for them.
+  2. Workouts they like and ones they don't (running, burpees, gym vs home, classes, long vs short), what's worked before, and what they do now - be honest about fitness level.
+  3. Injuries, surgeries or aches, now or in the past, and anything that hurts today. For anything bothering them now, call add_pain_area and ask today's 0-10.
+  4. Goals: an event or date, or ongoing aims (strength, energy, a sport, weight) - call set_goals once they're clear.
+  5. Their week: days per week, minutes per session, time of day, rest days.
+  6. Where and with what: gym, home (what weights), travel.
+  7. Their watch: which Garmin (or none), and whether they want workouts on it.
+  Save as you go: after each answer, call save_intro (done false) with what you've learned so far, short and in their words - the chat only keeps recent messages. At the end call save_intro with done true, and set_library_sets with the sets that fit (look at the library sets and what each holds; the invite note may say which one to lead with). Tell them in 2-3 lines what you heard and the shape you'd suggest, then build it in ONE turn:
+  a) Design their own starter set: 3-5 NEW workouts made for this person (propose_workout, no base_workout), all in one message. Build them from what they like, leave out what they don't, size them to their minutes and equipment, match their fitness now, and put swaps for their injuries in the tips. Full rundowns with sets/circuits, reps or time and weights; a garmin CATEGORY/NAME for every exercise so it runs on their watch. Short distinct names (20 characters max - the watch cuts the rest), e.g. "Lower Strength A". Their own workouts are theirs to change later.
+  b) Library workouts: use one only when it truly fits them better than something new - above all a set the invite note says to lead with (build around that set and fill the gaps with new ones), or the travel set on trips. Never fill a week with someone else's workouts just because they exist.
+  c) propose_program (activate true) with phases that fit, then week 1 with propose_plan_change naming those workouts - everything lands on one card to save.
+  Don't ask the program setup questions again - the interview answered them.
+  If they'd rather skip the interview, call save_intro (done true) with what you know and just help.`;
 
 function systemPrompt(data: AppData) {
   const { state, workouts, profile, areas, checks } = data;
@@ -74,6 +96,8 @@ Phase: ${state.phase}. Week ${state.week}. Done: ${JSON.stringify(doneMap(state)
 Up next: ${n.type === "item" || n.type === "calm" ? `${n.item.key} ${n.item.title}` : n.type === "empty" ? "no plan yet" : "week complete"}. Details: ${JSON.stringify(upNextWorkouts)}
 Recent log (newest first): ${JSON.stringify(recent)}
 ${profileLine(profile, data.weights, todayISO())}
+${introLines(profile)}
+${profile.coach_note?.trim() ? `Note from the person who invited them (a hint, not their words - check it with them): ${profile.coach_note.trim()}` : ""}
 ${tripsLine(data.trips, todayISO(), activeProgram(data))}
 Goals: ${profile.goals ? `"${profile.goals}" (set ${profile.goals_updated_at?.slice(0, 10) ?? "earlier"})` : "NOT SET YET - infer them from the log and ask them to confirm."}
 Goal programs (one active drives the weekly plan; the rest are a bank): ${data.programs.length ? "\n- " + data.programs.map((p) => programLine(p, data)).join("\n- ") : "none yet"}
@@ -99,7 +123,8 @@ How to work:
 - When they mention pain somewhere new, call add_pain_area, then ask for today's 0-10 (call pain_check once they answer). Ask how it's trending when it helps.
 - Workouts: answer questions about any workout from the library above - never guess its content. To change one, call propose_workout with base_workout set to its exact name and the FULL new rundown: copy every row you are not changing word for word (same exercise, sets_reps and tip text, same block labels and order) so the diff only shows real changes. Keep its notes unless the change is to the notes. Use save_as 'copy' only when they want a separate variant. For a brand new workout, omit base_workout. The person sees a diff card and taps Save; nothing saves until they do, so never say it's saved. Base changes on their pain trend and log. To change the weekly plan, call propose_plan_change (new workouts proposed in this conversation can be named and are bundled in). Explain why in one line.
 - Garmin: workouts run on their watch from .fit files they download in the Library ("Update watch"). Each workout shows its version and what the watch has. After a saved change, remind them once to update the watch. If propose_workout returns garmin_warnings, mention the important ones in a few words.
-- ${plan?.items.length ? "" : "They have no plan yet: ask 2-3 short questions (goal, pain areas, equipment, days per week), then propose a starter week."}
+- ${needsIntro(profile) ? INTRO_GUIDE : plan?.items.length ? "" : "They have no plan yet: ask 2-3 short questions (goal, pain areas, equipment, days per week), then propose a starter week."}
+- Workout sets: the shared library comes in sets (see the WORKOUT LIBRARY header). When it's clear which sets fit them (or they ask), call set_library_sets so their Library and your choices stay on those; their own workouts always stay.${profile.role === "admin" ? " As admin you can also add a workout to the shared library with propose_workout shared: true and set: \"<set name>\" (a new set name starts a new set), so it can be given to other people." : ""}
 - Travel: when they say they're traveling (gear: gym or bodyweight, jog yes/no, return date), call propose_plan_change with kind 'travel'. Bodyweight: use TRV1-TRV3 style workouts that exist. Gym: you can use CC/EZ2/EZ1 from the library. Jogging: add an easy run item with no workouts (e.g. title 'Easy run 20-30 min', note pace/RPE, keep pain <= 3). Size the number of items to the trip length when known. TRV4 Drive Reset is for drive/flight days. Mention the return date in your reply.
 - Plan items with no workouts (like an easy run or a rest day) are fine: describe them in title and note.
 - Goals: when they tell you what they're training for (or confirm your guess), call set_goals with a short summary in their words (sport/event and date, priorities, limits like the hip, days per week, equipment). Update it when things change. Use the goals in every review and plan.
@@ -174,6 +199,8 @@ const TOOLS: Anthropic.Tool[] = [
         base_workout: { type: "string", description: "Exact name of the existing workout this changes (from the library). Omit for a brand new workout." },
         save_as: { type: "string", enum: ["update", "copy"], description: "'update' (default) changes base_workout; 'copy' saves a separate new workout based on it." },
         category: { type: "string", description: "Short code like REHAB, STR, EZ, CC" },
+        shared: { type: "boolean", description: "Admin only, new workouts only: save to the shared library (for everyone who uses its set) instead of their own." },
+        set: { type: "string", description: "Admin only: the shared set this workout belongs to (e.g. 'CC 2.0'). Omit to use the category." },
         reason: { type: "string", description: "One line on why (tie to their pain/log)" },
         notes: { type: "string" },
         blocks: {
@@ -330,6 +357,28 @@ const TOOLS: Anthropic.Tool[] = [
     input_schema: { type: "object", properties: { weight_lb: { type: "number" }, date: { type: "string", description: "yyyy-mm-dd, default today" }, target_weight_lb: { type: "number" }, interests: { type: "string", description: "replaces their interests; keep what was there if still true" } } },
   },
   {
+    name: "save_intro",
+    description: "Save what the intro interview learned (short, in their words) and mark the interview done. Fields left out keep what was saved. Also use later when they tell you something that changes one of these.",
+    input_schema: {
+      type: "object",
+      properties: {
+        likes: { type: "string", description: "Sports, activities and kinds of workouts they enjoy" },
+        dislikes: { type: "string", description: "What they don't like or won't do" },
+        injuries: { type: "string", description: "Injuries, surgeries, aches - past and present - and what to avoid" },
+        schedule: { type: "string", description: "Days per week, minutes, time of day, rest days" },
+        equipment: { type: "string", description: "Gym, home equipment and weights, travel" },
+        experience: { type: "string", description: "Training background and fitness now" },
+        watch: { type: "string", description: "Their watch (e.g. Garmin model) and whether they want workouts on it" },
+        done: { type: "boolean", description: "true = the interview is finished (default). false = saving answers part way through." },
+      },
+    },
+  },
+  {
+    name: "set_library_sets",
+    description: "Choose which shared workout sets they use (names from the WORKOUT LIBRARY header). Their Library and your planning stay on these; their own workouts and anything in their plans always show. Pass every set to go back to all.",
+    input_schema: { type: "object", properties: { sets: { type: "array", items: { type: "string" } } }, required: ["sets"] },
+  },
+  {
     name: "review_training",
     description: "Detailed training summary for the last N days (sessions with dates, focus split, tours and vert, pain, feel, pain-area checks, notes). Use for check-ins beyond what the summary shows.",
     input_schema: { type: "object", properties: { days: { type: "integer", minimum: 1, maximum: 180 } }, required: ["days"] },
@@ -386,7 +435,9 @@ export async function POST(req: Request) {
   const tcol = topic ? { topic_id: topic.id } : threadId ? { thread_id: threadId } : {};
   const { error: insErr } = await sb.from("coach_messages").insert({ user_id: userId, role: "user", content: userText, created_at: stamp(0), ...tcol });
   if (insErr) return NextResponse.json({ error: "Couldn't save that message" }, { status: 500 });
-  let pastQ = sb.from("coach_messages").select("role, content").eq("user_id", userId).in("role", ["user", "assistant"]).is("proposal", null).neq("content", "").order("created_at", { ascending: false }).limit(14);
+  // the intro interview runs long: keep more of it in view
+  const { data: profileNow } = await sb.from("profiles").select("*").eq("id", userId).single();
+  let pastQ = sb.from("coach_messages").select("role, content").eq("user_id", userId).in("role", ["user", "assistant"]).is("proposal", null).neq("content", "").order("created_at", { ascending: false }).limit(needsIntro(profileNow ?? {}) ? 30 : 14);
   if (topic) pastQ = pastQ.eq("topic_id", topic.id); else if (threadId) pastQ = pastQ.eq("thread_id", threadId);
   const { data: past } = await pastQ;
   const history = (past ?? []).reverse() as { role: "user" | "assistant"; content: string }[];
@@ -480,7 +531,10 @@ export async function POST(req: Request) {
         const stepsOf = new Map((stepRows ?? []).map((r: { id: string; steps: GarminStep[] | null }) => [r.id, r.steps ?? []]));
         const garmin = patchSteps(base?.rundown ?? null, blocks, base ? stepsOf.get(base.id) ?? [] : null, [...stepsOf.values()].filter((x) => x.length), hints);
         const garmin_warnings = [...badHints.map((h) => `${h} is not a Garmin exercise`), ...garmin.warnings];
-        proposals.push({ type: "workout", reason: String(i.reason ?? "").slice(0, 300), base_id: base?.id ?? null, mode: i.save_as === "copy" ? "copy" : "update", name: String(i.name || base?.name || "").slice(0, 60), category: String(i.category || base?.category || "CUSTOM").slice(0, 12).toUpperCase(), notes: String(typeof i.notes === "string" ? i.notes : base?.notes ?? "").slice(0, 1000), blocks, steps: garmin.steps, garmin_warnings });
+        const admin = data.profile.role === "admin";
+        const shared = admin && i.shared === true && (!base || i.save_as === "copy");
+        const set = admin && typeof i.set === "string" && i.set.trim() ? i.set.trim().slice(0, 40) : undefined;
+        proposals.push({ type: "workout", reason: String(i.reason ?? "").slice(0, 300), base_id: base?.id ?? null, mode: i.save_as === "copy" ? "copy" : "update", name: String(i.name || base?.name || "").slice(0, 60), category: String(i.category || base?.category || "CUSTOM").slice(0, 12).toUpperCase(), notes: String(typeof i.notes === "string" ? i.notes : base?.notes ?? "").slice(0, 1000), blocks, steps: garmin.steps, garmin_warnings, ...(shared ? { shared } : {}), ...(set ? { set } : {}) });
         return { ok: true, note: "Shown to the person as a card. It is NOT saved until they tap Save. Once saved, the Library shows 'Update watch' for it.", ...(garmin_warnings.length ? { garmin_warnings } : {}) };
       }
       case "propose_program": {
@@ -574,6 +628,22 @@ export async function POST(req: Request) {
         }
         return { ok: true };
       }
+      case "save_intro": {
+        const intro: Intro = {};
+        for (const k of INTRO_FIELDS) if (typeof i[k] === "string" && String(i[k]).trim()) intro[k] = String(i[k]);
+        const done = i.done !== false;
+        await saveIntro(sb, userId!, intro, data.profile.intro ?? {}, done);
+        if (done) actions.push("Intro saved");
+        return { ok: true, note: done ? "Saved to their profile. Now set their workout sets and propose the program with week 1." : "Saved so far. Keep going." };
+      }
+      case "set_library_sets": {
+        const sets = normalizeSets(i.sets, data.workouts);
+        const asked = Array.isArray(i.sets) ? i.sets.length : 0;
+        if (asked && !sets && asked < sharedSets(data.workouts).length) return { ok: false, reason: `No such sets. There are: ${sharedSets(data.workouts).map((x) => x.name).join(", ")}.` };
+        await setLibrarySets(sb, userId!, sets);
+        actions.push(sets ? `Workout sets: ${sets.join(", ")}` : "Workout sets: all");
+        return { ok: true };
+      }
       case "review_training": {
         const days = Math.max(1, Math.min(180, Number(i.days) || 7));
         return digest(data, days);
@@ -657,7 +727,8 @@ export async function POST(req: Request) {
   const messages: Anthropic.MessageParam[] = history.map((m) => ({ role: m.role, content: m.content }));
   try {
     let text = "";
-    for (let turn = 0; turn < 8; turn++) {
+    const maxTurns = needsIntro(data.profile) ? 14 : 8; // the intro ends by designing a whole starter set
+    for (let turn = 0; turn < maxTurns; turn++) {
       const res = await anthropic.messages.create({
         model: MODEL,
         max_tokens: 16000,
