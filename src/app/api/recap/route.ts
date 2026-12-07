@@ -6,6 +6,7 @@ import { activePlan, checksFor, primaryArea, todayISO, upNext } from "@/lib/rule
 import { digest, digestLine } from "@/lib/review";
 import { profileLine } from "@/lib/profile";
 import { needsIntro } from "@/lib/sets";
+import { fatigueLine } from "@/lib/fatigue";
 import { activeProgram, programLine } from "@/lib/programs";
 import { nudgeLine, programAhead, programNudge } from "@/lib/programWeeks";
 
@@ -47,6 +48,7 @@ export async function GET() {
     ap ? nudgeLine(programNudge(data, ap, today), programAhead(data, ap, today)) : "",
     `Mode: ${data.state.travel ? "traveling" : "home"}, phase ${data.state.phase}. Plan: ${plan?.items.map((i) => `${i.day} ${i.title}`).join(", ") || "none"}. Up next: ${n.type === "item" || n.type === "calm" ? n.item.title : n.type}.`,
     primary ? `${primary.name} daily checks (newest first): ${checksFor(data.checks, primary.id).slice(0, 10).map((c) => `${c.date.slice(5)}: ${c.pain}`).join(", ") || "none"}` : "",
+    fatigueLine(data.checkins, today),
     ...[5, 14].map((d) => digestLine(digest(data, d, today))),
     `Recent sessions: ${digest(data, 7, today).sessions_list.join("; ") || "none"}`,
   ].filter(Boolean).join("\n");
@@ -57,6 +59,7 @@ export async function GET() {
       max_tokens: 1500,
       output_config: { effort: "low", format: { type: "json_schema", schema: SCHEMA } },
       system: `You write the recap at the top of ${data.profile.display_name}'s workout app. Casual, specific, encouraging but honest. Use "-" never em dashes. Not a doctor.
+When fatigue is logged and it's been high (7+) or just turned around, say so in a few words and fit the next steps to it (ease off while wiped, ease back in when fresh).
 summary: 2-3 short sentences on what they've actually done lately (name sessions, pain trend, consistency) and how it lines up with their goals or active program. If goals aren't set, say what the pattern suggests.
 next: 1-3 short concrete steps (under 12 words each) - what to do next, tied to their plan, program and pain rule (keep pain at 3/10 or less). If the context says the plan is in place, open the summary with a short win (the plan is mapped out, name what they did). If the context says to suggest planning ahead or a re-plan, make one of the next steps "Ask the coach to plan ahead" or "Ask the coach to re-plan the rest". If they already trained today, the first step is about tomorrow or recovery.`,
       messages: [{ role: "user", content: context }],

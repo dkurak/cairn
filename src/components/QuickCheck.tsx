@@ -1,10 +1,12 @@
 "use client";
 import { useState } from "react";
 import { useApp } from "./AppProvider";
-import { addPainArea, saveDailyFeel, savePainCheck } from "@/lib/actions";
+import { addPainArea, saveDailyFeel, saveFatigue, savePainCheck } from "@/lib/actions";
+import { fatigueOn } from "@/lib/fatigue";
+import { FATIGUE_SCALE } from "@/lib/types";
 import { checkOn, checksFor, trendNote } from "@/lib/rules";
 import { FeelPicker, PainPicker } from "./ui";
-import { optFeel, optPain } from "@/lib/optimistic";
+import { optFatigue, optFeel, optPain } from "@/lib/optimistic";
 
 // one tap per question: None / Aware / Sharp / Bad  ->  0 / 2 / 5 / 8 (fine-tune with the 0-10 row)
 const BANDS = [
@@ -23,7 +25,8 @@ export default function QuickCheck({ date, disabled = false }: { date: string; d
   const [name, setName] = useState("");
   const areas = data.areas.filter((a) => a.active);
   const feel = data.checkins.find((c) => c.date === date)?.feel;
-  const unanswered = areas.filter((a) => !checkOn(data.checks, a.id, date)).length + (feel ? 0 : 1);
+  const fatigue = fatigueOn(data.checkins, date);
+  const unanswered = areas.filter((a) => !checkOn(data.checks, a.id, date)).length + (feel ? 0 : 1) + (fatigue != null ? 0 : 1);
 
   return (
     <section className={`card${disabled ? " off" : ""}`} aria-labelledby="qc-h">
@@ -36,6 +39,13 @@ export default function QuickCheck({ date, disabled = false }: { date: string; d
         <strong>{isToday ? "How are you feeling overall?" : "How did you feel overall?"}</strong>
         <FeelPicker wide allowClear={false} disabled={disabled} value={feel ?? null} label="Overall feeling" onChange={(f) => f && void run(() => saveDailyFeel(sb, uid, f, date), undefined, optFeel(date, f))} />
         {!disabled && feel === "Rough" && <button className="link self-start" onClick={() => askCoach("I'm feeling rough today. What should I do - lighter workout or rest?")}>Talk it through with the coach</button>}
+      </div>
+
+      <div className="areablock">
+        <strong>{isToday ? "How tired are you?" : "Fatigue"}</strong>
+        <PainPicker value={fatigue} allowClear={false} disabled={disabled} label="Fatigue, 0 fresh to 10 wiped" onChange={(v) => v != null && void run(() => saveFatigue(sb, uid, v, date), undefined, optFatigue(date, v))} />
+        <span className="scale">{FATIGUE_SCALE}</span>
+        {!disabled && fatigue != null && fatigue >= 7 && <button className="link self-start small" onClick={() => askCoach(`I'm wiped today - fatigue ${fatigue}/10. Should I change today's workout?`)}>Ask coach what to change</button>}
       </div>
 
       {areas.map((a) => {

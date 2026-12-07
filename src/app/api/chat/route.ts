@@ -1,12 +1,13 @@
 import Anthropic from "@anthropic-ai/sdk";
 import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
-import { addPainArea, creditUpNext, loadAll, setGoals, logEntries, markDone, saveIntro, savePainCheck, setLibrarySets, setPhase, setTravel, skipUpNext, startNextWeek, clampPain } from "@/lib/actions";
+import { addPainArea, creditUpNext, loadAll, setGoals, logEntries, markDone, saveFatigue, saveIntro, savePainCheck, setLibrarySets, setPhase, setTravel, skipUpNext, startNextWeek, clampPain } from "@/lib/actions";
 import { activePlan, checksFor, doneMap, itemWorkoutIds, primaryArea, sortedLog, todayISO, tours, upNext } from "@/lib/rules";
 import type { PlanProposal, ProgramProposal, ProgramWeeksProposal, Proposal, WorkoutProposal } from "@/lib/proposals";
 import { nudgeLine, programAhead, programHealth, programNudge, storedWeek } from "@/lib/programWeeks";
 import { digest, digestLine } from "@/lib/review";
 import { introLines, profileLine } from "@/lib/profile";
+import { fatigueArea, fatigueLine } from "@/lib/fatigue";
 import { myWorkouts, needsIntro, normalizeSets, setOf, sharedSets, usesSet } from "@/lib/sets";
 import { tripsLine } from "@/lib/trips";
 import { activeProgram, needsNewWeek, programLine, programPosition } from "@/lib/programs";
@@ -87,6 +88,7 @@ Today is ${today} (${new Date().toLocaleDateString("en-US", { weekday: "long" })
 Cairn covers all training (strength, full body, travel, surf prep, rehab). Working out supports being outside.
 Pain rule: keep pain at 3/10 or less during anything. Scale: ${PAIN_SCALE}.
 Tracked pain areas and recent daily checks (0-10): ${JSON.stringify(pain)}
+${fatigueLine(data.checkins, today) || "Fatigue: nothing logged in the last 14 days."}${fatigueArea(areas.filter((a) => a.active)) ? ` They track "${fatigueArea(areas.filter((a) => a.active))!.name}" as a pain area - that's fatigue: suggest the "Move to fatigue" button on the Body page (fatigue has its own 0-10 now).` : ""}
 ${touring ? "Tours: start at 1,000-1,500 ft, then +20-25%/week only if the primary area is 0 the next morning (pain during > 3 means step back; next-morning pain > 0 means hold). Calm phase (no tours) lasts until the primary area is 3 or less." : ""}
 The full workout library is above (WORKOUT LIBRARY). You can also log free text like Run, Bike, Hike, Tour, Rest.
 Role: ${profile.role}. ${profile.role === "admin" ? "As admin, saving a change to a shared workout updates it for everyone." : "Changing a shared workout saves their own version and swaps it into their plan; the shared one is untouched."}
@@ -120,6 +122,7 @@ Training summary:
 How to work:
 - Encourage. Notice wins (a plan mapped out, sessions done, a streak, pain staying low) and say so in a few words. This person is fluid: missed or changed sessions are normal, never guilt them - just offer the next small step or a re-plan. Nudge gently when something is worth doing (a check-in, a look at next week), once, not repeatedly.
 - Reports of something done or a pain number: call the matching tool, then confirm in one line. If a number is missing, log what you have and ask for it. Never invent numbers.
+- Fatigue (0 fresh, 1-3 a bit tired, 4-6 tired, 7-10 wiped) is not pain: when they say how tired or fresh they are, call log_fatigue (a range of days with start and end date for "the last few days were 7-9" - use the middle of a range they give, or ask), then confirm in one line. Read it with sleep, travel, stress and training load: several days at 7+ means cut volume or intensity, add rest, keep the easy aerobic and mobility work; fresh after rough days means ease back in, not make up for lost time. Fatigue that lasts weeks without a reason, or comes with fever or other symptoms -> suggest seeing a doctor.
 - When they mention pain somewhere new, call add_pain_area, then ask for today's 0-10 (call pain_check once they answer). Ask how it's trending when it helps.
 - Workouts: answer questions about any workout from the library above - never guess its content. To change one, call propose_workout with base_workout set to its exact name and the FULL new rundown: copy every row you are not changing word for word (same exercise, sets_reps and tip text, same block labels and order) so the diff only shows real changes. Keep its notes unless the change is to the notes. Use save_as 'copy' only when they want a separate variant. For a brand new workout, omit base_workout. The person sees a diff card and taps Save; nothing saves until they do, so never say it's saved. Base changes on their pain trend and log. To change the weekly plan, call propose_plan_change (new workouts proposed in this conversation can be named and are bundled in). Explain why in one line.
 - Garmin: workouts run on their watch from .fit files they download in the Library ("Update watch"). Each workout shows its version and what the watch has. After a saved change, remind them once to update the watch. If propose_workout returns garmin_warnings, mention the important ones in a few words.
@@ -184,6 +187,11 @@ const TOOLS: Anthropic.Tool[] = [
     name: "pain_check",
     description: "Record today's (or a given day's) 0-10 pain for one tracked area, e.g. 'Right hip flexor' or 'Low back'. Creates the area if it isn't tracked yet. Also fills a tour's next-morning pain when it is the primary area.",
     input_schema: { type: "object", properties: { area: { type: "string" }, pain: { type: "integer", minimum: 0, maximum: 10 }, date: { type: "string" }, note: { type: "string" } }, required: ["area", "pain"] },
+  },
+  {
+    name: "log_fatigue",
+    description: "Record fatigue 0-10 (0 fresh, 1-3 a bit tired, 4-6 tired, 7-10 wiped) for a day, or the same number for each day from date to end_date. Replaces what was there for those days.",
+    input_schema: { type: "object", properties: { fatigue: { type: "integer", minimum: 0, maximum: 10 }, date: { type: "string", description: "YYYY-MM-DD, default today" }, end_date: { type: "string", description: "YYYY-MM-DD: last day of a range (optional)" }, note: { type: "string" } }, required: ["fatigue"] },
   },
   {
     name: "add_pain_area",
@@ -503,6 +511,17 @@ export async function POST(req: Request) {
         const areaId = await addPainArea(sb, userId!, String(i.area));
         await savePainCheck(sb, userId!, areaId, p, typeof i.date === "string" && /^\d{4}-\d{2}-\d{2}$/.test(i.date) ? i.date : undefined, typeof i.note === "string" ? i.note.slice(0, 200) : undefined);
         actions.push(`${i.area}: ${p}/10`);
+        return { ok: true };
+      }
+      case "log_fatigue": {
+        const iso = /^\d{4}-\d{2}-\d{2}$/;
+        const from = typeof i.date === "string" && iso.test(i.date) ? i.date : todayISO();
+        const to = typeof i.end_date === "string" && iso.test(i.end_date) ? i.end_date : undefined;
+        if (to && to < from) return { ok: false, reason: "end_date is before date" };
+        if (from > todayISO() || (to && to > todayISO())) return { ok: false, reason: "Can't log fatigue for days that haven't happened yet." };
+        const f = clampPain(i.fatigue);
+        await saveFatigue(sb, userId!, f, from, to);
+        actions.push(`Fatigue ${f}/10${to && to !== from ? ` · ${from.slice(5)} to ${to.slice(5)}` : from === todayISO() ? "" : ` · ${from.slice(5)}`}`);
         return { ok: true };
       }
       case "add_pain_area": {

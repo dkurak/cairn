@@ -3,7 +3,7 @@ import { useMemo, useState } from "react";
 import { useApp } from "@/components/AppProvider";
 import RecentList from "@/components/RecentList";
 import { StatTile, StackedBars, TypeHeatmap, TypeLegend } from "@/components/charts/Charts";
-import Flares from "@/components/Flares";
+import Flares, { FatigueStrip } from "@/components/Flares";
 import Link from "next/link";
 import { addDays } from "@/lib/rules";
 import { allSessions, areaSeries, computeStats, GROUPS, groupInfo, RANGES, weekStart, type RangeKey } from "@/lib/stats";
@@ -121,6 +121,7 @@ export default function History() {
       </SectionCard>
 
       <Flares data={data} win={st.win} today={today} />
+      <FatigueStrip data={data} win={st.win} />
 
       {st.tours.length > 0 && (
         <SectionCard title="Tours">

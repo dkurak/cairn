@@ -20,7 +20,7 @@ export default function Recap() {
   const lastLog = data.log.reduce((a, e) => (e.created_at > a ? e.created_at : a), "");
   const lastCheck = data.checks.reduce((a, c) => (c.date > a ? c.date : a), "");
   const prog = activeProgram(data);
-  const key = [today, data.log.length, lastLog, data.checks.length, lastCheck, data.profile.goals_updated_at ?? "", prog?.id ?? "", prog?.updated_at ?? "", data.programWeeks.length, data.state.travel, data.profile.onboarded_at ?? ""].join("|");
+  const key = [today, data.log.length, lastLog, data.checks.length, lastCheck, data.profile.goals_updated_at ?? "", prog?.id ?? "", prog?.updated_at ?? "", data.programWeeks.length, data.state.travel, data.profile.onboarded_at ?? "", data.checkins.filter((c) => c.fatigue != null).map((c) => `${c.date}:${c.fatigue}`).join(",")].join("|");
 
   const load = useCallback(async (force = false) => {
     if (!force) {

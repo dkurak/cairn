@@ -2,8 +2,15 @@
 // Pass one of these as the third argument of `run(...)`; if the save fails the app reloads the real data.
 import type { AppData, Feel, LogEntry, Program, ProgramStatus } from "./types";
 
-export const optFeel = (date: string, feel: Feel) => (d: AppData): AppData =>
-  ({ ...d, checkins: [...d.checkins.filter((c) => c.date !== date), { date, feel }] });
+export const optFeel = (date: string, feel: Feel) => (d: AppData): AppData => {
+  const old = d.checkins.find((c) => c.date === date);
+  return { ...d, checkins: [...d.checkins.filter((c) => c !== old), { ...old, date, feel }] };
+};
+
+export const optFatigue = (date: string, fatigue: number | null) => (d: AppData): AppData => {
+  const old = d.checkins.find((c) => c.date === date);
+  return { ...d, checkins: [...d.checkins.filter((c) => c !== old), { feel: null, ...old, date, fatigue }] };
+};
 
 export const optPain = (areaId: string, date: string, pain: number) => (d: AppData): AppData => {
   const old = d.checks.find((c) => c.area_id === areaId && c.date === date);
