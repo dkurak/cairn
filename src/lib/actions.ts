@@ -1,5 +1,5 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
-import type { AppData, EntryKind, Feel, Intro, LogEntry, Phase, PlanItem, PlanState, Program, ProgramWeekVersion, TravelInfo } from "./types";
+import type { AppData, EntryKind, Feel, Intro, Workout, LogEntry, Phase, PlanItem, PlanState, Program, ProgramWeekVersion, TravelInfo } from "./types";
 import { FEELS, INTRO_FIELDS } from "./types";
 import { activePlan, doneMap, matchAhead, nextInCycle, planOf, primaryArea, todayISO, upNext } from "./rules";
 import { programPosition } from "./programs";
@@ -54,6 +54,12 @@ export async function loadAll(sb: SupabaseClient, userId: string): Promise<AppDa
   if (!sets.error && workoutRows) {
     const setOf = new Map((sets.data ?? []).map((r: { id: string; collection: string | null }) => [r.id, r.collection]));
     workoutRows = workoutRows.map((w) => ({ ...w, collection: setOf.get(w.id) ?? null }));
+  }
+  // quick descriptions need migration 0016
+  const desc = await sb.from("workouts").select("id, description, description_version");
+  if (!desc.error && workoutRows) {
+    const byId = new Map((desc.data ?? []).map((r: { id: string; description: Workout["description"]; description_version: number | null }) => [r.id, r]));
+    workoutRows = workoutRows.map((w) => ({ ...w, description: byId.get(w.id)?.description ?? null, description_version: byId.get(w.id)?.description_version ?? null }));
   }
   // planned trips need migration 0014
   const trips = await sb.from("trips").select("id, place, start_date, end_date, gear, jog, notes").eq("user_id", userId).order("start_date");

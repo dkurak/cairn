@@ -5,6 +5,7 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 import { useApp } from "./AppProvider";
 import Rundown from "./Rundown";
+import { useDescription } from "./Describe";
 import { Tag } from "./ui";
 import { WatchChip, useGarminDownload } from "./Watch";
 import type { Workout } from "@/lib/types";
@@ -51,11 +52,12 @@ type Props = {
 };
 
 export default function WorkoutTile({ w, variant = "row", open = false, onToggle, children, history, onHistory, status, note }: Props) {
+  const d = useDescription(w);
   if (variant === "card") {
     return (
       <Link href={`/library/${w.id}`} className="wtile">
         <span className="wtile-head"><strong>{w.name}{w.owner_id ? " (yours)" : ""}</strong>{status && <Tag>{status}</Tag>}</span>
-        <span className="meta">{workoutSummary(w)}</span>
+        <span className="meta">{d?.short ?? workoutSummary(w)}</span>
         {note && <span className="meta">{note}</span>}
         <span className="row gap-6"><Tag>{w.category}</Tag><WatchChip w={w} /></span>
       </Link>
@@ -64,12 +66,15 @@ export default function WorkoutTile({ w, variant = "row", open = false, onToggle
   return (
     <li className="wrow">
       <button className="rowbtn" aria-expanded={open} onClick={onToggle}>
-        <strong>{w.name}{w.owner_id ? " (yours)" : ""}</strong>
+        <span className="stack0">
+          <strong>{w.name}{w.owner_id ? " (yours)" : ""}</strong>
+          {!open && d?.short && <span className="wshort">{d.short}</span>}
+        </span>
         <span className="row nowrap"><WatchChip w={w} /><Tag>{w.category}</Tag></span>
       </button>
       {open && (
         <div className="stack pb-8">
-          <Rundown workout={w} />
+          <Rundown workout={w} title={false} />
           <WorkoutActions w={w} history={history} onHistory={onHistory} />
           <Link href={`/library/${w.id}`}>Open the full page</Link>
           {children}
