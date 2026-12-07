@@ -573,8 +573,11 @@ details.more { display: grid; gap: 8px; }
 .weekstrip.n13 .wd, .weekstrip.n12 .wd { padding: 6px 1px; border-radius: 8px; }
 .weekstrip.n13 .dow, .weekstrip.n12 .dow { font-size: .66rem; letter-spacing: -.02em; white-space: nowrap; text-transform: none; }
 .weekstrip .mon { font-size: .6rem; color: var(--muted); line-height: 1; margin-bottom: -3px; white-space: nowrap; }
-.weekstrip.n13 .dots, .weekstrip.n12 .dots { gap: 2px; }
-.weekstrip.n13 .dots i, .weekstrip.n12 .dots i { width: 6px; height: 6px; border-radius: 2px; }
+.weekstrip.n13 .wd, .weekstrip.n12 .wd { min-height: 58px; }
+.weekstrip .cnt { font-family: var(--font-display); font-size: 1.05rem; font-weight: 600; line-height: 1; }
+.weekstrip .wd.dark, .weekstrip .wd.dark .dow, .weekstrip .wd.dark .mon { color: var(--accent-ink); }
+.shadekey { display: flex; align-items: center; gap: 6px; font-size: .78rem; color: var(--muted); margin-top: 8px; }
+.shadekey i { width: 14px; height: 10px; border-radius: 3px; display: block; border: 1px solid var(--line); }
 .loglimit { display: flex; gap: 8px; align-items: center; }
 .flarearea { display: grid; gap: 8px; padding: 12px 0; border-top: 1px solid var(--line); }
 .episodes { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
