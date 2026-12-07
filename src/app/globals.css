@@ -616,6 +616,7 @@ details.more { display: grid; gap: 8px; }
 .wc.missed { border-color: var(--bad, #c0392b); color: var(--bad, #c0392b); }
 .wc.today { border: 2px solid var(--accent); }
 .wc.tour:not(.done):not(.missed) { border-color: var(--g4); }
+.wc.ski:not(.done):not(.missed) { border-color: var(--ski2); }
 .legend-inline { display: flex; gap: 6px; }
 .legend-inline .wc { min-height: 0; padding: 2px 6px; }
 .wc.goal { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }

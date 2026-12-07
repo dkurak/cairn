@@ -127,6 +127,9 @@ export function defaultWorkoutName(data: Pick<AppData, "log" | "plans" | "state"
 
 // ---------- which plan item a logged session is ----------
 
+/** Lift-served skiing: a real ski session (not a tour, never a rest day), logged under this name by hand, the coach and the watch import. */
+export const RESORT = "Resort ski";
+
 /** Activities a plan item can name in its title without a library workout ("Easy run 20-30 min", "Stairwell repeats"). */
 const PLAN_KEYWORDS = ["run", "jog", "bike", "hike", "swim", "walk", "ski", "resort", "stair"] as const;
 

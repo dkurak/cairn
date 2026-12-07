@@ -1,4 +1,5 @@
 "use client";
+import { RESORT } from "@/lib/rules";
 import { useState } from "react";
 import { PAIN_SCALE, type Feel } from "@/lib/types";
 import { FeelPicker, PainPicker } from "./ui";
@@ -18,7 +19,7 @@ export default function LogSheet({ sheet, options, onClose, onSave }: {
   const [notes, setNotes] = useState("");
   const [vert, setVert] = useState("");
   const [saving, setSaving] = useState(false);
-  const hasTour = whats.includes("Tour");
+  const hasTour = whats.includes("Tour") || whats.includes(RESORT); // vert for ski days
   const opts = (cur: string) => (options.includes(cur) ? options : [cur, ...options]);
   const setAt = (i: number, v: string) => setWhats((w) => w.map((x, j) => (j === i ? v : x)));
 

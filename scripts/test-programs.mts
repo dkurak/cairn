@@ -187,5 +187,9 @@ test("a resort day gets credit: as a planned activity, and as an optional one fi
   assert.equal(matchWeek(items, [], []).bonus.size, 0);
   // logging "Resort ski" ticks a "resort" plan item on Today too
   assert.equal(itemMatches(it("a", "Easy resort half day", "workout"), "Resort ski", [], []), true);
+  // a coach-planned "Resort ski 1-3 hrs" day is a real session: a logged Resort ski fills it, a tour doesn't
+  const ski = [it("r", "Resort ski 1-3 hrs", "workout")];
+  assert.deepEqual([...matchWeek(ski, [e("3", "Resort ski")], []).keys], ["r"]);
+  assert.equal(matchWeek(ski, [e("4", "Tour", "tour")], []).keys.size, 0);
 });
 console.log(`${n} passed`);

@@ -1,7 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { AppData, EntryKind, Feel, Intro, Workout, LogEntry, Phase, PlanItem, PlanState, Program, ProgramWeekVersion, TravelInfo } from "./types";
 import { FEELS, INTRO_FIELDS } from "./types";
-import { activePlan, doneMap, matchAhead, nextInCycle, planOf, primaryArea, todayISO, upNext } from "./rules";
+import { RESORT, activePlan, doneMap, matchAhead, nextInCycle, planOf, primaryArea, todayISO, upNext } from "./rules";
 import { programPosition } from "./programs";
 import { storedWeek } from "./programWeeks";
 
@@ -106,7 +106,7 @@ export async function logEntries(sb: SupabaseClient, data: AppData, entries: New
       what: e.what.slice(0, 80),
       pain_during: e.pain_during == null ? null : clampPain(e.pain_during),
       feel: e.feel && FEELS.includes(e.feel) ? e.feel : null,
-      vert_ft: kind === "tour" && e.vert_ft ? Math.round(Number(e.vert_ft)) : null,
+      vert_ft: (kind === "tour" || e.what === RESORT) && e.vert_ft ? Math.round(Number(e.vert_ft)) : null, // tours and resort ski days
       notes: (e.notes ?? "").slice(0, 500),
       // keep order stable inside one save
       created_at: new Date(Date.now() + i).toISOString(),
