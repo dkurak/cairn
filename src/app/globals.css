@@ -568,6 +568,13 @@ details.more { display: grid; gap: 8px; }
 .weekstrip .dow { font-size: .72rem; color: var(--muted); text-transform: uppercase; }
 .weekstrip .dots { display: flex; flex-wrap: wrap; gap: 3px; justify-content: center; }
 .weekstrip .dots i { width: 12px; height: 12px; border-radius: 4px; display: block; }
+.weekstrip.n13 { grid-template-columns: repeat(13, minmax(0, 1fr)); gap: 3px; }
+.weekstrip.n12 { grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 4px; }
+.weekstrip.n13 .wd, .weekstrip.n12 .wd { padding: 6px 1px; border-radius: 8px; }
+.weekstrip.n13 .dow, .weekstrip.n12 .dow { font-size: .66rem; letter-spacing: -.02em; white-space: nowrap; text-transform: none; }
+.weekstrip .mon { font-size: .6rem; color: var(--muted); line-height: 1; margin-bottom: -3px; white-space: nowrap; }
+.weekstrip.n13 .dots, .weekstrip.n12 .dots { gap: 2px; }
+.weekstrip.n13 .dots i, .weekstrip.n12 .dots i { width: 6px; height: 6px; border-radius: 2px; }
 .loglimit { display: flex; gap: 8px; align-items: center; }
 .flarearea { display: grid; gap: 8px; padding: 12px 0; border-top: 1px solid var(--line); }
 .episodes { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }

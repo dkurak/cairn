@@ -111,7 +111,7 @@ Pain check per area (0-10, trend, "mostly better" to stop tracking) - `PainCard.
 
 ### History `/history` (range: 4 weeks default, Quarter, Year, Max; starts at the first tracked day)
 Built around **versatility** (how varied your training is), with weekly bars on 4 weeks / Quarter and monthly bars on Year / Max.
-1. **This week**: Mon-Sun, a coloured square per session (tap a day to open it).
+1. **Top strip**, follows the range, current slot at the right: 4 weeks = **Last 7 days** (a coloured square per session, tap a day to open it); Quarter = **Last 13 weeks** (one column per Monday week, month name where a month starts); Year and Max = **Last 12 months** (one column per month). Small dots per session on the week/month views.
 2. **KPIs** (`StatTile`): sessions (vs the period before), active days, **Variety** (how many types, and the biggest one's share), green-zone %.
 3. **Sessions per week / month, stacked by activity type** (`StackedBars` + `TypeLegend`, with a table view) and a one-line read ("7 types; Gym is 57%; not done in 4 weeks: Run, Hike...").
 4. **By activity**: one row per type with count, share, "last done", tour vert and miles.
@@ -243,3 +243,4 @@ Still open:
 - 2026-12-07: The intro ends with a starter set of new workouts designed for the person (not just library reuse), bundled into the program card.
 - 2026-12-07: People (migration 0015): admin invite on Profile (`People`, `/api/people`, one-time sign-in link, note for their coach); coach intro interview for someone new (Today "Meet your coach", intro starters, `save_intro`, `IntroCard` on Profile); workout sets (`lib/sets.ts`, `SetsCard`, Library shows your sets, `set_library_sets`, admin `propose_workout` shared + set, set on the workout page). Tests: `npm run test:sets`.
 - 2026-12-02: Coach pane: fixed text running off the right edge (long suggestion pills widened the pane's column); the message box grows as you type (`AutoTextarea`, also in Coach topics; Enter sends on a computer, new line on a phone) and keeps a half-typed message across reloads; after 8 hours of quiet (1 hour when a button brings a new subject) the coach opens a fresh chat with a one-tap "Continue" link to the last one.
+- 2026-12-07: History's top strip follows the range: Last 7 days (4 weeks), Last 13 weeks (Quarter), Last 12 months (Year and Max).
