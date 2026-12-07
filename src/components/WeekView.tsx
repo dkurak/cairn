@@ -27,7 +27,7 @@ export default function WeekView({ p, week }: { p: Program; week: number }) {
   const rolled = allItems.length - items.length;
   const ws = weekStatus({ program: p, week, items, log: data.log, workouts: data.workouts, today });
   const act = weekActivity(data.log, range, today);
-  const { keys: loggedKeys } = matchWeek(items, act.entries, data.workouts);
+  const { keys: loggedKeys, bonus } = matchWeek(items, act.entries, data.workouts);
   const planned = items.filter(countable).length;
   const hasRow = !!storedWeek(data, p.id, week);
   const ahead = remainingWeeks(p, today).filter((w) => !total || w <= total);
@@ -115,7 +115,7 @@ export default function WeekView({ p, week }: { p: Program; week: number }) {
               {wp.source === "draft" && <span className="note">Planned ahead. It starts by itself when the week arrives; ask the coach to rework it any time.</span>}
               {wp.note && <span className="note"><strong>Why:</strong> {wp.note}</span>}
               {rolled > 0 && <span className="note">A short week (it started mid-week). The other {rolled} day{rolled === 1 ? "" : "s"} of this plan carry into next week.</span>}
-              <div className="dayrows">{items.map((it) => <PlanDayRow key={it.key} item={it} workouts={data.workouts} log={data.log} did={loggedKeys.has(it.key)} />)}</div>
+              <div className="dayrows">{items.map((it) => <PlanDayRow key={it.key} item={it} workouts={data.workouts} log={data.log} did={loggedKeys.has(it.key) || bonus.has(it.key)} />)}</div>
             </>
           ) : (
             <span className="empty">{timing === "future" ? "Not planned yet. Use \"Plan this week\" to see it, or plan every remaining week at once." : timing === "past" ? "No plan was kept for this week." : "No plan for this week yet - build it from the card on the left."}</span>

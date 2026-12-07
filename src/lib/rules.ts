@@ -128,7 +128,7 @@ export function defaultWorkoutName(data: Pick<AppData, "log" | "plans" | "state"
 // ---------- which plan item a logged session is ----------
 
 /** Activities a plan item can name in its title without a library workout ("Easy run 20-30 min", "Stairwell repeats"). */
-const PLAN_KEYWORDS = ["run", "jog", "bike", "hike", "swim", "walk", "ski", "stair"] as const;
+const PLAN_KEYWORDS = ["run", "jog", "bike", "hike", "swim", "walk", "ski", "resort", "stair"] as const;
 
 /** Does a logged "what" (a workout name, "Tour", "Rest", "Run"...) fit this plan item? */
 export function itemMatches(it: PlanItem, what: string, workouts: Workout[], log: LogEntry[]): boolean {

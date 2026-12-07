@@ -43,7 +43,7 @@ export function weekToStart(data: Pick<AppData, "programs" | "programWeeks" | "p
 }
 
 // ---------- what counts, and what got done ----------
-const KEYWORDS = ["run", "jog", "bike", "hike", "swim", "walk", "ski"] as const;
+const KEYWORDS = ["run", "jog", "bike", "hike", "swim", "walk", "ski", "resort"] as const;
 /** "Easy run 20-30 min" has no library workout, but a logged "Run" is clearly it. */
 const keywordOf = (title: string) => KEYWORDS.find((k) => title.toLowerCase().includes(k));
 /** A planned day we can tell was done or not: a workout, a tour, or a named activity. (Rest and vague days don't count.) */
@@ -90,7 +90,15 @@ export function matchWeek(items: PlanItem[], entries: LogEntry[], workouts: Pick
     const hit = entries.find((e) => !used.has(e.id) && isMatch(it, e));
     if (hit) { used.add(hit.id); keys.add(it.key); }
   }
-  return { keys, used };
+  // an optional activity filed as a rest day ("Rest or an easy resort half day"): if you did it, that's a bonus, not a rest
+  const bonus = new Set<string>();
+  for (const it of items) {
+    const k = it.kind === "rest" ? keywordOf(it.title) : undefined;
+    if (!k) continue;
+    const hit = entries.find((e) => !used.has(e.id) && e.kind === "workout" && !e.workout_id && e.what.toLowerCase().includes(k));
+    if (hit) { used.add(hit.id); bonus.add(it.key); }
+  }
+  return { keys, used, bonus };
 }
 
 // ---------- how a week is going ----------
