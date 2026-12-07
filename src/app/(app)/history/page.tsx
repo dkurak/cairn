@@ -6,10 +6,10 @@ import { StatTile, StackedBars, TypeHeatmap, TypeLegend } from "@/components/cha
 import Flares, { FatigueStrip } from "@/components/Flares";
 import Link from "next/link";
 import { addDays } from "@/lib/rules";
-import { allSessions, areaSeries, computeStats, GROUPS, groupInfo, RANGES, weekStart, type RangeKey } from "@/lib/stats";
+import { allSessions, areaSeries, computeStats, GROUPS, groupInfo, RANGES, weekStart, type RangeKey, type Sess } from "@/lib/stats";
 import { deleteEntry, updateEntry } from "@/lib/actions";
 import { primaryArea, sortedLog } from "@/lib/rules";
-import { shortDate as md, weekday } from "@/lib/format";
+import { shortDate as md, parseISO as parse, weekday } from "@/lib/format";
 import { PageHeader, PainChip, SectionCard } from "@/components/ui";
 import { optEntry, optEntryGone } from "@/lib/optimistic";
 
@@ -27,8 +27,32 @@ export default function History() {
   const prevCount = st.prevSessions ? everything.filter((x) => x.date >= prevStart && x.date < st.win.rangeStart).length : null;
   const sessionDelta = prevCount == null ? null : st.sess.length - prevCount;
   const dayNames = useMemo(() => { const m = new Map<string, string[]>(); for (const x of st.sess) m.set(x.date, [...(m.get(x.date) ?? []), x.what]); return m; }, [st.sess]);
-  // the last 7 days, today at the far right (a calendar week is empty on Monday)
-  const thisWeek = Array.from({ length: 7 }, (_, i) => addDays(today, i - 6));
+  // top strip, current slot at the far right: 7 days (4 weeks), 13 weeks (Quarter), 12 months (Year and Max)
+  const strip = useMemo(() => {
+    type Cell = { key: string; mon?: string; label: string; aria: string; href?: string; now: boolean; sess: Sess[]; possible?: number };
+    if (range === "4w") {
+      const cells: Cell[] = Array.from({ length: 7 }, (_, i) => addDays(today, i - 6)).map((d) => ({
+        key: d, label: weekday(d).slice(0, 3), aria: `${weekday(d)} ${md(d)}`, href: d === today ? "/" : `/day/${d}`, now: d === today, sess: everything.filter((x) => x.date === d),
+      }));
+      return { title: "Last 7 days", unit: "day", cells };
+    }
+    if (range === "13w") {
+      const cur = weekStart(today);
+      const cells: Cell[] = Array.from({ length: 13 }, (_, i) => addDays(cur, 7 * (i - 12))).map((w, i) => {
+        const d = Number(w.slice(8));
+        // day of the Monday; the month name above it on the first column and where a new month starts
+        return { key: w, mon: i === 0 || d <= 7 ? parse(w).toLocaleDateString(undefined, { month: "short" }) : "", label: String(d), aria: `Week of ${md(w)}`, now: w === cur, possible: 7, sess: everything.filter((x) => x.date >= w && x.date <= addDays(w, 6) && x.date <= today) };
+      });
+      return { title: "Last 13 weeks", unit: "week", cells };
+    }
+    const [y, m] = today.split("-").map(Number);
+    const cells: Cell[] = Array.from({ length: 12 }, (_, i) => {
+      const dt = new Date(y, m - 1 - (11 - i), 1);
+      const key = `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, "0")}`;
+      return { key, label: dt.toLocaleDateString(undefined, { month: "short" }), aria: dt.toLocaleDateString(undefined, { month: "long", year: "numeric" }), now: i === 11, possible: new Date(dt.getFullYear(), dt.getMonth() + 1, 0).getDate(), sess: everything.filter((x) => x.date.startsWith(key) && x.date <= today) };
+    });
+    return { title: "Last 12 months", unit: "month", cells };
+  }, [range, today, everything]);
   const activeDays = new Set(st.sess.map((x) => x.date)).size;
   const present = st.groupRows.map((g) => g.key);
   const inWin = sortedLog(data.log).filter((e) => e.date >= st.win.start && e.date <= st.win.end);
@@ -49,18 +73,38 @@ export default function History() {
         </SectionCard>
       )}
 
-      <SectionCard title="Last 7 days" aside={`${thisWeek.filter((d) => d <= today && everything.some((x) => x.date === d)).length} active days`}>
-        <div className="weekstrip">
-          {thisWeek.map((d) => {
-            const gs = everything.filter((x) => x.date === d);
-            return (
-              <Link key={d} href={d === today ? "/" : `/day/${d}`} className={`wd${d === today ? " now" : ""}${d > today ? " future" : ""}`} aria-label={`${weekday(d)} ${md(d)}: ${gs.length ? gs.map((x) => x.what).join(", ") : "nothing logged"}`}>
-                <span className="dow">{weekday(d).slice(0, 3)}</span>
-                <span className="dots">{gs.map((x) => <i key={x.id} style={{ background: groupInfo(x.group).color }} title={x.what} />)}</span>
-              </Link>
+      <SectionCard title={strip.title} aside={`${strip.cells.filter((c) => c.sess.length).length} active ${strip.unit}${strip.cells.filter((c) => c.sess.length).length === 1 ? "" : "s"}`}>
+        <div className={`weekstrip${strip.unit === "day" ? "" : ` n${strip.cells.length}`}`}>
+          {strip.cells.map((c) => {
+            // weeks and months: shaded by the share of their days with a workout (one per day counts, so a full week is 7 of 7; the current one fills in as it goes)
+            const active = new Set(c.sess.map((x) => x.date)).size;
+            const share = c.possible ? active / c.possible : 0;
+            const label = `${c.aria}: ${c.sess.length ? (strip.unit === "day" ? c.sess.map((x) => x.what).join(", ") : `${active} of ${c.possible} days active, ${c.sess.length} session${c.sess.length === 1 ? "" : "s"}`) : "nothing logged"}`;
+            const inner = strip.unit === "day" ? (
+              <>
+                <span className="dow">{c.label}</span>
+                <span className="dots">{c.sess.map((x) => <i key={x.id} style={{ background: groupInfo(x.group).color }} title={x.what} />)}</span>
+              </>
+            ) : (
+              <>
+                {strip.unit === "week" && <span className="mon">{c.mon || "\u00a0"}</span>}
+                <span className="dow">{c.label}</span>
+                <span className="cnt">{active || ""}</span>
+              </>
             );
+            const cls = `wd${c.now ? " now" : ""}${share > 0.5 ? " dark" : ""}`;
+            const shade = strip.unit === "day" || !active ? undefined : { background: `color-mix(in srgb, var(--accent) ${Math.round(12 + share * 83)}%, var(--surface))` };
+            return c.href
+              ? <Link key={c.key} href={c.href} className={cls} aria-label={label}>{inner}</Link>
+              : <div key={c.key} className={cls} aria-label={label} title={label} role="img" style={shade}>{inner}</div>;
           })}
         </div>
+        {strip.unit !== "day" && (
+          <div className="shadekey" aria-hidden="true">
+            <span>Darker = more of the {strip.unit}&apos;s days with a workout (the number)</span>
+            {[0, 0.25, 0.5, 0.75, 1].map((f) => <i key={f} style={{ background: f ? `color-mix(in srgb, var(--accent) ${Math.round(12 + f * 83)}%, var(--surface))` : "var(--surface)" }} />)}
+          </div>
+        )}
       </SectionCard>
 
       <div className="kpis">
