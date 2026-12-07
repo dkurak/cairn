@@ -1,7 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { AppData, EntryKind, Feel, Intro, Workout, LogEntry, Phase, PlanItem, PlanState, Program, ProgramWeekVersion, TravelInfo } from "./types";
 import { FEELS, INTRO_FIELDS } from "./types";
-import { RESORT, activePlan, doneMap, matchAhead, nextInCycle, planOf, primaryArea, todayISO, upNext } from "./rules";
+import { RESORT, activePlan, addDays, doneMap, matchAhead, nextInCycle, planOf, primaryArea, todayISO, upNext } from "./rules";
 import { programPosition } from "./programs";
 import { storedWeek } from "./programWeeks";
 
@@ -60,6 +60,15 @@ export async function loadAll(sb: SupabaseClient, userId: string): Promise<AppDa
   if (!desc.error && workoutRows) {
     const byId = new Map((desc.data ?? []).map((r: { id: string; description: Workout["description"]; description_version: number | null }) => [r.id, r]));
     workoutRows = workoutRows.map((w) => ({ ...w, description: byId.get(w.id)?.description ?? null, description_version: byId.get(w.id)?.description_version ?? null }));
+  }
+  // fatigue needs migration 0017
+  const fatigue = await sb.from("daily_checkins").select("date, fatigue").eq("user_id", userId).gte("date", since).not("fatigue", "is", null).limit(1000);
+  if (!fatigue.error && checkins.data) {
+    const rows = checkins.data as AppData["checkins"];
+    for (const f of fatigue.data ?? []) {
+      const c = rows.find((x) => x.date === f.date);
+      if (c) c.fatigue = f.fatigue; else rows.push({ date: f.date, feel: null, fatigue: f.fatigue });
+    }
   }
   // planned trips need migration 0014
   const trips = await sb.from("trips").select("id, place, start_date, end_date, gear, jog, notes").eq("user_id", userId).order("start_date");
@@ -136,6 +145,32 @@ export async function savePainCheck(sb: SupabaseClient, userId: string, areaId: 
 /** Create a tracked area (or reactivate it). The first area someone adds becomes their primary one. */
 export async function saveDailyFeel(sb: SupabaseClient, userId: string, feel: Feel, date = todayISO()) {
   const { error } = await sb.from("daily_checkins").upsert({ user_id: userId, date, feel }, { onConflict: "user_id,date" });
+  if (error) throw error;
+}
+
+/** Fatigue 0-10 for a day (or each day from `date` to `end`, for "the last few days were 7-9"). */
+export async function saveFatigue(sb: SupabaseClient, userId: string, fatigue: number, date = todayISO(), end?: string) {
+  const days: string[] = [];
+  for (let d = date; d <= (end && end >= date ? end : date) && days.length < 60; d = addDays(d, 1)) days.push(d);
+  const { error } = await sb.from("daily_checkins").upsert(days.map((d) => ({ user_id: userId, date: d, fatigue: clampPain(fatigue) })), { onConflict: "user_id,date" });
+  if (error) throw new Error(/fatigue|feel/.test(error.message) ? "Fatigue needs a database update (migration 0017) first." : error.message);
+}
+
+/** A pain area that was really fatigue: copy its daily numbers to the fatigue scale (days that already have fatigue keep it), then stop tracking the area. */
+export async function moveAreaToFatigue(sb: SupabaseClient, data: AppData, areaId: string) {
+  const uid = data.state.user_id;
+  const have = new Set(data.checkins.filter((c) => c.fatigue != null).map((c) => c.date));
+  const rows = data.checks.filter((c) => c.area_id === areaId && !have.has(c.date)).map((c) => ({ user_id: uid, date: c.date, fatigue: clampPain(c.pain) }));
+  if (rows.length) {
+    const { error } = await sb.from("daily_checkins").upsert(rows, { onConflict: "user_id,date" });
+    if (error) throw new Error(/fatigue|feel/.test(error.message) ? "Fatigue needs a database update (migration 0017) first." : error.message);
+  }
+  await setAreaActive(sb, areaId, false);
+}
+
+/** Clear a day's fatigue. */
+export async function clearFatigue(sb: SupabaseClient, userId: string, date: string) {
+  const { error } = await sb.from("daily_checkins").update({ fatigue: null }).eq("user_id", userId).eq("date", date);
   if (error) throw error;
 }
 

@@ -10,18 +10,21 @@ import { setAreaActive } from "@/lib/actions";
 import { optAreaActive } from "@/lib/optimistic";
 import { ConfirmButton } from "./ui";
 import type { AppData } from "@/lib/types";
+import { fatigueSeries } from "@/lib/fatigue";
 import type { Window } from "@/lib/stats";
 
 const colour = (p: number | undefined) => (p == null ? "var(--line)" : p >= FLARE_AT ? "var(--bad)" : p >= 1 ? "var(--warn)" : "var(--good)");
+/** fatigue: 0-3 fine, 4-6 tired, 7+ wiped */
+const fatigueColour = (p: number | undefined) => (p == null ? "var(--line)" : p >= 7 ? "var(--bad)" : p >= 4 ? "var(--warn)" : "var(--good)");
 
-function Strip({ win, series, label }: { win: Window; series: { date: string; pain: number }[]; label: string }) {
+function Strip({ win, series, label, tone = colour }: { win: Window; series: { date: string; pain: number }[]; label: string; tone?: (p: number | undefined) => string }) {
   const days: string[] = [];
   for (let d = win.start; d <= win.end; d = addDays(d, 1)) days.push(d);
   const by = new Map(series.map((p) => [p.date, p.pain]));
   const W = 600, cw = W / days.length;
   return (
     <svg className="viz painstrip" viewBox={`0 0 ${W} 16`} width="100%" height="16" preserveAspectRatio="none" role="img" aria-label={label}>
-      {days.map((d, i) => <rect key={d} x={i * cw} y={0} width={Math.max(1, cw - (cw > 4 ? 1 : 0))} height={16} fill={colour(by.get(d))} opacity={by.has(d) ? 1 : 0.5}><title>{`${md(d)}: ${by.has(d) ? `${by.get(d)}/10` : "no check"}`}</title></rect>)}
+      {days.map((d, i) => <rect key={d} x={i * cw} y={0} width={Math.max(1, cw - (cw > 4 ? 1 : 0))} height={16} fill={tone(by.get(d))} opacity={by.has(d) ? 1 : 0.5}><title>{`${md(d)}: ${by.has(d) ? `${by.get(d)}/10` : "no check"}`}</title></rect>)}
     </svg>
   );
 }
@@ -73,6 +76,21 @@ export default function Flares({ data, win, today }: { data: AppData; win: Windo
         <span><span className="sw" style={{ background: "var(--bad)" }} /> flare (4+)</span>
         <span><span className="sw" style={{ background: "var(--line)" }} /> no check</span>
       </div>
+    </SectionCard>
+  );
+}
+
+/** History: fatigue by day for the range (green fresh, amber tired, red wiped), with the average and the worst stretch. */
+export function FatigueStrip({ data, win }: { data: AppData; win: Window }) {
+  const s = fatigueSeries(data.checkins).filter((p) => p.date >= win.start && p.date <= win.end);
+  if (!s.length) return null;
+  const avg = Math.round((s.reduce((a, p) => a + p.fatigue, 0) / s.length) * 10) / 10;
+  const wiped = s.filter((p) => p.fatigue >= 7).length;
+  const first = s[s.length - 1].date;
+  return (
+    <SectionCard title="Fatigue" aside={`avg ${avg}/10`}>
+      <Strip win={first > win.start ? { ...win, start: first } : win} series={s.map((p) => ({ date: p.date, pain: p.fatigue }))} label="Fatigue by day: fresh, tired, or wiped" tone={fatigueColour} />
+      <span className="meta">{s.length} day{s.length === 1 ? "" : "s"} checked{wiped ? ` · ${wiped} wiped (7+)` : ""} · latest {md(s[0].date)}: {s[0].fatigue}/10</span>
     </SectionCard>
   );
 }

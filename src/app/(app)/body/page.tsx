@@ -1,6 +1,7 @@
 "use client";
 import { useApp } from "@/components/AppProvider";
 import PainCard from "@/components/PainCard";
+import FatigueCard from "@/components/FatigueCard";
 import { PageHeader, SectionCard } from "@/components/ui";
 import { addPainArea, savePainCheck, setAreaActive } from "@/lib/actions";
 import { checksFor, primaryArea } from "@/lib/rules";
@@ -17,7 +18,7 @@ export default function Body() {
   return (
     <div className="page">
       <PageHeader title="Body" coach={{ text: "I want to give you an update on how my body is doing." }} />
-      <p className="note m0">Track what hurts and how it&apos;s changing. The coach reads this when it suggests changes to your workouts.</p>
+      <p className="note m0">Track what hurts, how tired you are, and how it&apos;s changing. The coach reads this when it suggests changes to your workouts.</p>
 
       <div className="two">
         <PainCard
@@ -31,6 +32,7 @@ export default function Body() {
           onResolve={(areaId) => run(() => setAreaActive(sb, areaId, false), undefined, optAreaActive(areaId, false))}
         />
         <div className="stack">
+          <FatigueCard />
           <SectionCard title="Recent notes">
             {notes.length ? (
               <ul className="list">
@@ -39,9 +41,9 @@ export default function Body() {
             ) : <span className="empty">Notes from your workouts show up here.</span>}
           </SectionCard>
           <SectionCard title="How you've felt">
-            {checkins.length ? (
+            {checkins.some((c) => c.feel) ? (
               <div className="row">
-                {[...checkins].sort((a, b) => (a.date < b.date ? 1 : -1)).slice(0, 10).map((c) => (
+                {checkins.filter((c) => c.feel).sort((a, b) => (a.date < b.date ? 1 : -1)).slice(0, 10).map((c) => (
                   <span key={c.date} className={`chip ${c.feel === "Rough" ? "b" : c.feel === "OK" ? "w" : "g"}`}>{fmt(c.date)} {c.feel}</span>
                 ))}
               </div>

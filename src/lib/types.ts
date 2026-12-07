@@ -139,7 +139,10 @@ export type LogEntry = {
 export type PainArea = { id: string; user_id: string; name: string; is_primary: boolean; active: boolean };
 export type PainCheck = { id: string; area_id: string; date: string; pain: number; note: string };
 
-export type DailyCheckin = { date: string; feel: Feel };
+/** One day's check-in: overall feel and (0017) fatigue 0-10. Either can be missing. */
+export type DailyCheckin = { date: string; feel: Feel | null; fatigue?: number | null };
+/** Fatigue scale, same direction as pain. */
+export const FATIGUE_SCALE = "0 fresh · 1-3 a bit tired · 4-6 tired · 7-10 wiped";
 
 export type CoachRow = {
   id: string;

@@ -4,7 +4,7 @@
 > an API route or a database migration updates this file in the same change. Add a line to the
 > [Changelog](#9-changelog) at the bottom. (The rule is also in `CLAUDE.md`, so cloud sessions follow it too.)
 
-As of 2026-12-07, migrations 0001-0016. (0016 workout descriptions: without it workouts just show no description.) (0015 people and sets: invite, intro interview, workout sets; without it those hide and everyone counts as having done the intro.) (0011 `coach_threads`: without it the coach is one long chat, as before.) (0008 `program_weeks` and 0009 draft weeks + week versions must be applied in Supabase for planning ahead; without them the app falls back to the old behavior and the program pages say so.)
+As of 2026-12-07, migrations 0001-0017. (0017 fatigue: without it the fatigue rows don't save and say so.) (0016 workout descriptions: without it workouts just show no description.) (0015 people and sets: invite, intro interview, workout sets; without it those hide and everyone counts as having done the intro.) (0011 `coach_threads`: without it the coach is one long chat, as before.) (0008 `program_weeks` and 0009 draft weeks + week versions must be applied in Supabase for planning ahead; without them the app falls back to the old behavior and the program pages say so.)
 
 ---
 
@@ -78,7 +78,7 @@ Same layout for past, today and future; only the contents change. Future days gr
 | "You're set" tile: weeks mapped out (dots) + a peek at the next week | `ProgramAhead.tsx` | today, when a plan is in place and no suggestion is showing |
 | Tour green light | `DayView` + `rules.greenLight` | today, only when a tour is close |
 | After-tour check-in banner | `DayView` | morning after a tour |
-| Quick check-in (overall feel + one tap per pain area, exact 0-10, add area) | `QuickCheck.tsx` | all days (disabled in the future) |
+| Quick check-in (overall feel, fatigue 0-10, one tap per pain area, exact 0-10, add area) | `QuickCheck.tsx` | all days (disabled in the future) |
 | AI recap with next steps | `Recap.tsx` -> `/api/recap` | today |
 | Meet your coach (Start the intro) - in place of "No plan yet" | `DayView` | today, someone new with no plan until the intro is done (`needsIntro`) |
 | Log something else: four icon tiles - Tour, Resort, Workout, Rest (`LogShortcuts`, icons from `ActivityIcon`) inside the Up next / Done card | `DayView` | today |
@@ -107,7 +107,7 @@ One layout (`program/[id]/layout.tsx`) so the top never changes while you move a
 The "You're set" tile on Today and Plan is the way in: its title, each week dot and "See the whole plan" link here.
 
 ### Body `/body`
-Pain check per area (0-10, trend, "mostly better" to stop tracking) - `PainCard.tsx` + `PainChart.tsx`; Recent notes; How you've felt; Resolved areas (track again).
+Pain check per area (0-10, trend, "mostly better" to stop tracking) - `PainCard.tsx`; **Fatigue** (`FatigueCard.tsx`: today 0-10, trend line, last 14 days with clear, "Move to fatigue" for a pain area named like fatigue/tired/energy); Recent notes; How you've felt; Resolved areas (track again).
 
 ### History `/history` (range: 4 weeks default, Quarter, Year, Max; starts at the first tracked day)
 Built around **versatility** (how varied your training is), with weekly bars on 4 weeks / Quarter and monthly bars on Year / Max.
@@ -116,7 +116,7 @@ Built around **versatility** (how varied your training is), with weekly bars on 
 3. **Sessions per week / month, stacked by activity type** (`StackedBars` + `TypeLegend`, with a table view) and a one-line read ("7 types; Gym is 57%; not done in 4 weeks: Run, Hike...").
 4. **By activity**: one row per type with count, share, "last done", tour vert and miles.
 5. **Activity calendar** (`TypeHeatmap`): each day coloured by type (two sessions = split square).
-6. **Flare-ups** (`Flares.tsx`, `lib/flares.ts`): pain as episodes, not a line. Per tracked area: "Calm N days" or "Flared N/10", a day strip (calm / aware / flare / no check), and its flare episodes (a flare = a day at 4/10+; days within 3 of each other are one episode) with peak and length. After a flare the primary area is tested by a tour (3/10 or less during, 0 next morning), then "Call it settled" resolves the area (undo from Body, Track again). Then the Tours table and **Recent log** (14 days, "Show 30 more days").
+6. **Flare-ups** (`Flares.tsx`, `lib/flares.ts`): pain as episodes, not a line. Per tracked area: "Calm N days" or "Flared N/10", a day strip (calm / aware / flare / no check), and its flare episodes (a flare = a day at 4/10+; days within 3 of each other are one episode) with peak and length. After a flare the primary area is tested by a tour (3/10 or less during, 0 next morning), then "Call it settled" resolves the area (undo from Body, Track again). **Fatigue** (`FatigueStrip` in `Flares.tsx`): a day strip for the range (green 0-3, amber 4-6, red 7+), average and wiped days. Then the Tours table and **Recent log** (14 days, "Show 30 more days").
 Activity types come from `groupOf` in `lib/stats.ts`: Gym & strength (library workouts and watch gym sessions), Backcountry ski, Resort ski, Bike, Run, Hike, Swim, Other. Each has a fixed colour, grouped by family and listed side by side: ski = blues (`--ski1` backcountry, `--ski2` resort), cardio = oranges (`--car1` bike, `--car2` run, `--car3` hike), plus gym (`--gymc`, purple), swim (`--swimc`, teal) and Other (muted). Watch gym sessions (`activities` table, migration 0010) count on days nothing gym-like was logged, unless the import linked them to a log entry. Charts: `charts/Charts.tsx`; numbers: `lib/stats.ts`.
 
 ### Library `/library`
@@ -235,6 +235,7 @@ Still open:
 - 2026-11-30: Workout cards end with one footer (`cardfoot`): "Change this workout with the coach" (opens the coach with suggestion pills, nothing sent - `suggestCoach`) and "Or log:" shortcuts; a day that already has entries says "+ Log more" instead of a big button.
 - 2026-11-30: Top bar: the page title replaces the "Cairn" wordmark, **Ask coach** is a top-bar button on every page (opens the coach with that page's suggestion as a tappable pill - `usePageMeta` / `PageHeader` register it; the per-page Ask coach buttons and title rows are gone), and Home / Traveling is a quiet chip that opens a short explanation (`ModeMenu` in `Shell.tsx`). History's "This week" is now "Last 7 days" with today at the far right.
 - 2026-11-30: Trips (migration 0014): plan trips ahead (place, dates, gym or not, jogging); Plan page card with "Plan around it" (asks the coach to adapt the program weeks the trip touches), Today banner when one starts (offers travel mode), a plane marker on trip days in the day strip, `add_trip` coach tool, and trips in the coach's context (`lib/trips.ts`).
+- 2026-12-07: Fatigue 0-10 (migration 0017, `lib/fatigue.ts`): a row in the Quick check-in, a Fatigue card on Body (trend, recent days, move a fatigue-like pain area over), a strip on History, `log_fatigue` coach tool (single days or ranges), and fatigue in the coach's and the recap's context. Tests: `npm run test:fatigue`.
 - 2026-12-07: Activity icons (`ActivityIcon.tsx`, one colour): "Or log" is now four tap tiles (Tour, Resort, Workout, Rest) and the program plan grid shows an icon on each day.
 - 2026-12-07: Resort ski is its own activity (`RESORT` in `lib/rules.ts`): "Resort ski" in the log sheet and the "Or log: tour · resort · workout · rest" shortcuts, vert on resort days (log and edit), plan days titled "Resort ski ..." get credit and a ski-blue edge in the program grid, and the coach plans resort days as real ski sessions (never rest).
 - 2026-12-07: Resort days get credit: "resort" is an activity word for plan matching, and an optional activity on a rest day turns green (counts) when it was logged (`matchWeek` bonus).
