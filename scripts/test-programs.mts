@@ -1,7 +1,8 @@
 // Checks for goal program math: npm run test:programs
 import assert from "node:assert/strict";
 import { effectivePhases, evaluateCriteria, needsNewWeek, positionLabel, programPosition, programWeeks, trainingEnd, weekCalendar } from "../src/lib/programs.ts";
-import { programNudge } from "../src/lib/programWeeks.ts";
+import { matchWeek, programNudge } from "../src/lib/programWeeks.ts";
+import { itemMatches } from "../src/lib/rules.ts";
 import type { Program } from "../src/lib/types.ts";
 import { programChanges } from "../src/lib/programInput.ts";
 
@@ -173,5 +174,22 @@ test("weeks planned past the new end: suggest lining the plan up again", () => {
   assert.deepEqual(nudge?.weeks, [3, 4, 5, 6, 7, 8]);
   // once re-planned within the 8 weeks it goes quiet (no week 9 any more)
   assert.notEqual(programNudge({ ...data, programWeeks: [3, 4, 5, 6, 7, 8].map(row) }, base, "2026-11-30")?.title, "Line the plan up with your event");
+});
+test("a resort day gets credit: as a planned activity, and as an optional one filed under rest", () => {
+  const it = (key: string, title: string, kind: "workout" | "rest" | "tour", workout_ids: string[] = []) => ({ key, day: "Sat", title, workout_ids, kind, note: "" });
+  const e = (id: string, what: string, kind: "workout" | "tour" = "workout") => ({ id, date: "2026-12-05", kind, what, workout_id: null }) as any;
+  const items = [it("a", "Easy resort half day", "workout"), it("b", "Rest or optional resort half day", "rest"), it("c", "Rest", "rest")];
+  // two resort days logged (the watch import names them "Resort ski"): one fills the planned day, one the optional one
+  const m = matchWeek(items, [e("1", "Resort ski"), e("2", "Resort ski")], []);
+  assert.deepEqual([...m.keys], ["a"]);
+  assert.deepEqual([...m.bonus], ["b"]);
+  // a plain rest day never turns into a session, and nothing logged = no credit
+  assert.equal(matchWeek(items, [], []).bonus.size, 0);
+  // logging "Resort ski" ticks a "resort" plan item on Today too
+  assert.equal(itemMatches(it("a", "Easy resort half day", "workout"), "Resort ski", [], []), true);
+  // a coach-planned "Resort ski 1-3 hrs" day is a real session: a logged Resort ski fills it, a tour doesn't
+  const ski = [it("r", "Resort ski 1-3 hrs", "workout")];
+  assert.deepEqual([...matchWeek(ski, [e("3", "Resort ski")], []).keys], ["r"]);
+  assert.equal(matchWeek(ski, [e("4", "Tour", "tour")], []).keys.size, 0);
 });
 console.log(`${n} passed`);

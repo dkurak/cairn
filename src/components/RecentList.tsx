@@ -1,14 +1,14 @@
 "use client";
 import { useState } from "react";
 import type { Feel, LogEntry, PainArea, PainCheck, Workout } from "@/lib/types";
-import { addDays, sortedLog } from "@/lib/rules";
+import { RESORT, addDays, sortedLog } from "@/lib/rules";
 import FeelPill, { VertPill } from "./FeelPill";
 import { ConfirmButton, FeelPicker, PainChip as Chip, PainPicker } from "./ui";
 import { shortDate as fmtDate, weekday as dow } from "@/lib/format";
 
 
 export type EntryPatch = Partial<Pick<LogEntry, "what" | "kind" | "workout_id" | "date" | "feel" | "pain_during" | "pain_next_am" | "vert_ft" | "notes">>;
-const EXTRA = ["Tour", "Rest", "Run", "Bike", "Hike", "Other"];
+const EXTRA = ["Tour", RESORT, "Rest", "Run", "Bike", "Hike", "Other"];
 
 type Props = {
   log: LogEntry[];
@@ -54,7 +54,7 @@ export default function RecentList({ log, limit = 7, editingId, setEditingId, on
     onSave(e.id, {
       what: draft.what, kind, workout_id: kind === "workout" ? workouts.find((w) => w.name === draft.what)?.id ?? null : null,
       date: draft.date || e.date, feel: draft.feel, pain_during: draft.pain, pain_next_am: kind === "tour" ? draft.am : e.pain_next_am,
-      vert_ft: kind === "tour" && draft.vert ? Number(draft.vert) : null, notes: draft.notes.trim().slice(0, 500),
+      vert_ft: (kind === "tour" || draft.what === RESORT) && draft.vert ? Number(draft.vert) : null, notes: draft.notes.trim().slice(0, 500),
     });
   };
   const names = (cur: string) => { const all = [...new Set([...workouts.map((w) => w.name), ...EXTRA])]; return all.includes(cur) ? all : [cur, ...all]; };
@@ -101,6 +101,9 @@ export default function RecentList({ log, limit = 7, editingId, setEditingId, on
                       <span className="lbl">Pain during (0-10)</span>
                       <PainPicker value={draft.pain} onChange={(v) => set({ pain: v })} label="Pain during" />
                     </div>
+                    {draft.what === RESORT && (
+                      <div className="field"><label htmlFor="ed-rvert">Vert (ft)</label><input id="ed-rvert" type="number" inputMode="numeric" min={0} step={50} value={draft.vert} onChange={(ev) => set({ vert: ev.target.value })} /></div>
+                    )}
                     {draft.what === "Tour" && (
                       <>
                         <div className="field">

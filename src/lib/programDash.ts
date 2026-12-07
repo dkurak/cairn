@@ -43,7 +43,7 @@ function weekRow(data: AppData, p: Program, week: number, today: string): WeekRo
   const dates: (string | null)[] = Array.from({ length: 7 }, (_, i) => (monday ? addDays(monday, i) : null));
   const inRange = (d: string | null) => !range || !d || (d >= range.start && d <= range.end);
   const entries = range ? data.log.filter((e) => e.date >= range.start && e.date <= (range.end < today ? range.end : today)) : [];
-  const { keys } = matchWeek(items, entries, data.workouts);
+  const { keys, bonus } = matchWeek(items, entries, data.workouts);
   const byDow = new Map<number, PlanItem>();
   items.forEach((it, i) => {
     const d = DOW.indexOf(it.day.trim().slice(0, 3).toLowerCase());
@@ -59,7 +59,11 @@ function weekRow(data: AppData, p: Program, week: number, today: string): WeekRo
     if (!it) return { date, short: "", title: "", kind: "none", state: "off" };
     const short = shortTitle(it, nameOf);
     const base = { date, short, title: it.title, kind: it.kind };
-    if (it.kind === "rest") return { ...base, state: "rest" };
+    if (it.kind === "rest") {
+      if (!bonus.has(it.key)) return { ...base, state: "rest" };
+      planned++; logged++; // did the optional activity: it counts
+      return { ...base, state: "done" };
+    }
     const count = countable(it);
     const done = keys.has(it.key);
     if (count) { planned++; if (done) logged++; }

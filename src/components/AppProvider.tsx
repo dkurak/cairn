@@ -5,7 +5,7 @@ import { createClient } from "@/lib/supabase/client";
 import { adoptDraftWeek, canResumeTravel, creditUpNext, loadAll, logEntries, markDone, patchState, saveWeekDrafts, setTravel, writeLivePlan, writeRow } from "@/lib/actions";
 import { programPosition } from "@/lib/programs";
 import { weekToStart } from "@/lib/programWeeks";
-import { planCatchUp, todayISO } from "@/lib/rules";
+import { RESORT, planCatchUp, todayISO } from "@/lib/rules";
 import { workoutSaveTarget, type PlanProposal, type Proposal, type WorkoutProposal } from "@/lib/proposals";
 import type { AppData, PlanItem, TravelInfo } from "@/lib/types";
 import LogSheet, { type SheetSpec } from "./LogSheet";
@@ -215,7 +215,7 @@ export default function AppProvider({ initial, children }: { initial: AppData; c
       {sheet && (
         <LogSheet
           sheet={sheet}
-          options={[...data.workouts.map((w) => w.name), "Tour", "Run", "Bike", "Hike", "Other"]}
+          options={[...data.workouts.map((w) => w.name), "Tour", RESORT, "Run", "Bike", "Hike", "Other"]}
           onClose={() => setSheet(null)}
           onSave={async (v) => {
             const ok = await run(async () => {

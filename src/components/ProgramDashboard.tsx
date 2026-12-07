@@ -14,7 +14,7 @@ const hrefFor = (d: string | null, today: string) => (!d ? undefined : d === tod
 
 function CellView({ c, today }: { c: Cell; today: string }) {
   const href = hrefFor(c.date, today);
-  const cls = `wc ${c.state}${c.kind === "tour" ? " tour" : ""}${c.goal ? " goal" : ""}`;
+  const cls = `wc ${c.state}${c.kind === "tour" ? " tour" : /resort/i.test(c.short) ? " ski" : ""}${c.goal ? " goal" : ""}`;
   const inner = c.state === "off" ? null : <>{c.state === "done" && !c.goal && <span aria-hidden="true">✓ </span>}{c.short}</>;
   const label = c.state === "off" ? undefined : `${c.title}${c.state === "done" ? " (done)" : c.state === "missed" ? " (not logged)" : ""}`;
   return href && c.state !== "off" ? <Link href={href} className={cls} title={label}>{inner}</Link> : <span className={cls} title={label}>{inner}</span>;

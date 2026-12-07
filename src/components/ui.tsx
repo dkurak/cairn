@@ -2,7 +2,7 @@
 // Small shared pieces, so the same thing looks and behaves the same everywhere.
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { FEELS, type Feel } from "@/lib/types";
-import { painClass, defaultWorkoutName } from "@/lib/rules";
+import { RESORT, painClass, defaultWorkoutName } from "@/lib/rules";
 import { useApp } from "./AppProvider";
 
 /** A value: pain "3/10", with an optional prefix like "AM". (Feel and vert pills live in FeelPill.tsx.) */
@@ -103,9 +103,10 @@ export function LogShortcuts({ date, inline }: { date?: string; inline?: boolean
     return (
       <div className="row logelse" role="group" aria-label="Log something else">
         <span className="note">Or log:</span>
-        <button className="link" onClick={() => openLog({ whats: ["Tour"], date })}>a tour</button>
-        <button className="link" onClick={() => openLog({ whats: [defaultWorkoutName(data)], date })}>a workout</button>
-        <button className="link" onClick={() => openLog({ whats: ["Rest"], rest: true, date })}>rest day</button>
+        <button className="link" onClick={() => openLog({ whats: ["Tour"], date })}>tour</button>
+        <button className="link" onClick={() => openLog({ whats: [RESORT], date })}>resort</button>
+        <button className="link" onClick={() => openLog({ whats: [defaultWorkoutName(data)], date })}>workout</button>
+        <button className="link" onClick={() => openLog({ whats: ["Rest"], rest: true, date })}>rest</button>
       </div>
     );
   }
@@ -113,6 +114,7 @@ export function LogShortcuts({ date, inline }: { date?: string; inline?: boolean
     <SectionCard title="Log something else">
       <div className="row">
         <button onClick={() => openLog({ whats: ["Tour"], date })}>Log a tour</button>
+        <button onClick={() => openLog({ whats: [RESORT], date })}>Resort ski</button>
         <button onClick={() => openLog({ whats: [defaultWorkoutName(data)], date })}>Log a workout</button>
         <button onClick={() => openLog({ whats: ["Rest"], rest: true, date })}>Rest day</button>
       </div>
