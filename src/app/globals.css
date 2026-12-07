@@ -79,6 +79,7 @@ button:disabled { opacity: .5; cursor: default; }
 #am-pills, #f-pain { display: grid; grid-template-columns: repeat(11, minmax(0, 1fr)); gap: 4px; }
 #am-pills button, #f-pain button { min-width: 0; padding: 10px 0; border-radius: 8px; }
 .pills button[aria-pressed="true"] { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); font-weight: 700; }
+.pills.wide button { padding: 8px 12px; }
 .chip { display: inline-block; border-radius: 999px; padding: 1px 9px; font-size: .85rem; font-weight: 700; font-variant-numeric: tabular-nums; }
 .chip.g { background: var(--good-bg); color: var(--good); }
 .chip.w { background: var(--warn-bg); color: var(--warn); }

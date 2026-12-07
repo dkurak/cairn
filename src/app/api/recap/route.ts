@@ -5,6 +5,7 @@ import { loadAll } from "@/lib/actions";
 import { activePlan, checksFor, primaryArea, todayISO, upNext } from "@/lib/rules";
 import { digest, digestLine } from "@/lib/review";
 import { profileLine } from "@/lib/profile";
+import { needsIntro } from "@/lib/sets";
 import { activeProgram, programLine } from "@/lib/programs";
 import { nudgeLine, programAhead, programNudge } from "@/lib/programWeeks";
 
@@ -40,6 +41,7 @@ export async function GET() {
   const context = [
     `Today is ${today} (${new Date().toLocaleDateString("en-US", { weekday: "long" })}). ${doneToday ? "They already trained today." : "Nothing logged today yet."}`,
     profileLine(data.profile, data.weights, today),
+    needsIntro(data.profile) ? "They're new and haven't had the intro chat with the coach yet (the Today card says \"Meet your coach\"). Welcome them; the first next step is starting that chat." : "",
     `Goals: ${data.profile.goals || "not set"}`,
     ap ? `Active program: ${programLine(ap, data)}` : "No active program.",
     ap ? nudgeLine(programNudge(data, ap, today), programAhead(data, ap, today)) : "",

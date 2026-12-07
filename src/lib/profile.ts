@@ -1,5 +1,5 @@
 // The personal side of a profile: age from the birthday, height, weight and target, and the line the coach reads.
-import type { Profile, WeightEntry } from "./types";
+import { INTRO_FIELDS, INTRO_LABELS, type Profile, type WeightEntry } from "./types";
 
 /** Whole years on `today` (both yyyy-mm-dd). */
 export function ageOn(birth: string | null | undefined, today: string): number | null {
@@ -37,6 +37,12 @@ export function profileLine(p: Profile, weights: WeightEntry[], today: string): 
   if (p.target_weight_lb) bits.push(`target weight ${p.target_weight_lb} lb${w ? ` (${toTarget(w.weight_lb, p.target_weight_lb)})` : ""}`);
   const interests = (p.interests ?? "").trim();
   return bits.length || interests ? `About them: ${bits.join(", ")}${bits.length && interests ? ". " : ""}${interests ? `Interests: ${interests}` : ""}.` : "";
+}
+
+/** What the intro interview learned, one line per answer, for the coach. Empty when there's nothing. */
+export function introLines(p: Profile): string {
+  const lines = INTRO_FIELDS.filter((k) => p.intro?.[k]?.trim()).map((k) => `- ${INTRO_LABELS[k]}: ${p.intro![k]!.trim()}`);
+  return lines.length ? `From their intro interview:\n${lines.join("\n")}` : "";
 }
 
 function shift(iso: string, days: number) {

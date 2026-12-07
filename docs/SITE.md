@@ -4,7 +4,7 @@
 > an API route or a database migration updates this file in the same change. Add a line to the
 > [Changelog](#9-changelog) at the bottom. (The rule is also in `CLAUDE.md`, so cloud sessions follow it too.)
 
-As of 2026-11-28, migrations 0001-0014. (0011 `coach_threads`: without it the coach is one long chat, as before.) (0008 `program_weeks` and 0009 draft weeks + week versions must be applied in Supabase for planning ahead; without them the app falls back to the old behavior and the program pages say so.)
+As of 2026-12-07, migrations 0001-0015. (0015 people and sets: invite, intro interview, workout sets; without it those hide and everyone counts as having done the intro.) (0011 `coach_threads`: without it the coach is one long chat, as before.) (0008 `program_weeks` and 0009 draft weeks + week versions must be applied in Supabase for planning ahead; without them the app falls back to the old behavior and the program pages say so.)
 
 ---
 
@@ -40,6 +40,7 @@ flowchart TD
   coach --> chat["/api/chat"]
   library --> garmin["/api/garmin (.fit / zip)"]
   today --> recap["/api/recap"]
+  account --> people["/api/people (admin)"]
 ```
 
 ## 2. Frame and navigation
@@ -78,6 +79,7 @@ Same layout for past, today and future; only the contents change. Future days gr
 | After-tour check-in banner | `DayView` | morning after a tour |
 | Quick check-in (overall feel + one tap per pain area, exact 0-10, add area) | `QuickCheck.tsx` | all days (disabled in the future) |
 | AI recap with next steps | `Recap.tsx` -> `/api/recap` | today |
+| Meet your coach (Start the intro) - in place of "No plan yet" | `DayView` | today, someone new with no plan until the intro is done (`needsIntro`) |
 | Log something else (a tour / a workout / rest day): a row inside the Up next / Done card (`LogShortcuts inline`) | `DayView` | today |
 | Notes (that day's entries, editable) | `RecentList.tsx` | other days |
 
@@ -117,10 +119,11 @@ Built around **versatility** (how varied your training is), with weekly bars on 
 Activity types come from `groupOf` in `lib/stats.ts`: Gym & strength (library workouts and watch gym sessions), Backcountry ski, Resort ski, Bike, Run, Hike, Swim, Other. Each has a fixed colour, grouped by family and listed side by side: ski = blues (`--ski1` backcountry, `--ski2` resort), cardio = oranges (`--car1` bike, `--car2` run, `--car3` hike), plus gym (`--gymc`, purple), swim (`--swimc`, teal) and Other (muted). Watch gym sessions (`activities` table, migration 0010) count on days nothing gym-like was logged, unless the import linked them to a log entry. Charts: `charts/Charts.tsx`; numbers: `lib/stats.ts`.
 
 ### Library `/library`
+Shows your workout sets only when you've picked some (Profile > Workout sets; `myWorkouts` in `lib/sets.ts`: your own + your sets + anything in your plans), with "Show all N sets" / "Just mine" and a link to change them.
 Watch card (bundle the week's `.fit` files, "update watch" flags) - search + category pills - `WorkoutTile` rows that expand to the rundown with Change with coach, Download .fit, History and "Open the full page". Components: `WorkoutTile.tsx`, `Watch.tsx` (`WatchCard`, `WatchChip`, `useGarminDownload`), `WorkoutHistory.tsx`.
 
 ### Workout `/library/[id]`
-One workout in full: tags (category, version, yours/shared, "update watch"), the rundown, Change with coach and Download .fit, **Where it's used** (plan items that include it), **When you did it** (your log entries for it), **Version history** (view and restore).
+One workout in full: tags (category, version, yours / "Shared · <set>", admin can change the set, "update watch"), the rundown, Change with coach and Download .fit, **Where it's used** (plan items that include it), **When you did it** (your log entries for it), **Version history** (view and restore).
 
 ### Coach topics `/coach`
 The coach chat (right pane, `Chat.tsx`) is a stream of thought, one chat at a time (+ New chat, Past chats). This page is the same Q&A filed by topic (`CoachTopics.tsx`): topic list with search (titles, summaries and the words inside every Q&A), a topic read as one ongoing thread (day dividers; a composer at the bottom keeps the conversation going in it - `/api/chat` with `topic_id`, the coach sees that topic's earlier Q&As), a subtle hover "⋯" per Q&A to move it if it landed in the wrong topic, rename / delete a topic, and **Organize** (`/api/organize`) for Q&As not filed yet. Needs migrations 0011 and 0012; without 0012 the page says so.
@@ -132,7 +135,9 @@ What a signed-out visitor sees, with its own light header (logo, Workouts, Find 
 Sign in / Create account (first name, email, password >= 8), "Continue with Google / Apple" buttons only when `NEXT_PUBLIC_AUTH_PROVIDERS` lists them (the provider must be switched on in Supabase first), forgot password (emails a link, then set a new one on Profile), email sign-in link, and a "just looking" link to /browse. `?next=` is kept through sign-in and `/auth/callback`. **Sign-ups are closed for now:** every "Create account" link opens a "Coming soon" card (browse / find / sign in) until `NEXT_PUBLIC_SIGNUPS_OPEN=1` is set (and "Allow new users to sign up" is on in Supabase - the app flag alone does not stop the API). A new account gets (migration 0013) an empty home plan, the build phase and the shared travel set; the coach builds the rest.
 
 ### Profile `/account`
-**About you** (name, birthday with age, height, what you like to do, goals), **Weight** (latest, target, distance to target, a line over time, log a weight for any date, recent entries), **Sign-in and security** (email and providers, sign out, set/change password). The coach reads all of it (`lib/profile.ts` `profileLine`) and can log a weight or update the target/interests (`log_weight`).
+**About you** (name, birthday with age, height, what you like to do, goals), **Weight** (latest, target, distance to target, a line over time, log a weight for any date, recent entries), **What your coach knows** (`IntroCard` in `AboutYou.tsx`: the intro interview's answers - likes, dislikes, injuries, schedule, equipment, experience, watch - editable, "Start the intro" / "Redo it with the coach"), **Workout sets** (`SetsCard`: toggle the shared sets you use), **Sign-in and security** (email and providers, sign out, set/change password), and for the admin **People** (`People.tsx` -> `/api/people`: everyone on Cairn with joined / last log / "intro to do", add someone by name + email + a note for their coach, copy a one-time sign-in link, new link, edit the coach note). The coach reads all of it (`lib/profile.ts` `profileLine` + `introLines`, and the invite note) and can log a weight or update the target/interests (`log_weight`).
+
+**People and onboarding.** Sign-ups stay closed; the admin adds people on Profile (`/api/people`, service role key, admin-checked). That creates a confirmed account (the 0013 trigger gives them an empty plan, build phase and the travel set) and returns a sign-in link (`/auth/callback?token_hash=...`, works on any device, about an hour). A new person (`profiles.onboarded_at` null) gets the coach's **intro interview**: Today shows "Meet your coach", the coach pane offers "Start my intro" / "Skip it", and the coach asks 1-2 questions at a time (loves, likes/dislikes, injuries -> pain areas, goals -> `set_goals`, week, equipment, watch), saves answers as it goes (`save_intro`, done at the end), picks their sets (`set_library_sets`), then proposes a program with week 1. **Workout sets:** a shared workout's set is `workouts.collection`, else its category (`lib/sets.ts`); `profiles.library` lists the sets someone uses (null = all). The admin's coach can add workouts straight to the shared library in a set (`propose_workout` `shared` + `set`).
 
 ### Ops from the terminal (`scripts/ops/`)
 Instead of the Supabase and Vercel dashboards. Tokens live in `.env.local` (git-ignored): `SUPABASE_ACCESS_TOKEN`, `VERCEL_TOKEN`, `VERCEL_PROJECT` (+ `VERCEL_TEAM_ID` for a team). `npm run ops:migrate` applies pending `supabase/migrations/*.sql` (dry run by default, `-- --apply`; remembers them in `public.cairn_migrations`; one-time `-- --baseline 0013` for what was run by hand); `.github/workflows/migrate.yml` does the same when a migration reaches `main`. `npm run ops:auth -- show | signups on|off | confirm on|off | urls <site>` changes Supabase Auth settings. `npm run ops:vercel -- list | set KEY VALUE | remove KEY` manages env vars (NEXT_PUBLIC_* need a redeploy: push to main).
@@ -227,4 +232,5 @@ Still open:
 - 2026-11-30: Workout cards end with one footer (`cardfoot`): "Change this workout with the coach" (opens the coach with suggestion pills, nothing sent - `suggestCoach`) and "Or log:" shortcuts; a day that already has entries says "+ Log more" instead of a big button.
 - 2026-11-30: Top bar: the page title replaces the "Cairn" wordmark, **Ask coach** is a top-bar button on every page (opens the coach with that page's suggestion as a tappable pill - `usePageMeta` / `PageHeader` register it; the per-page Ask coach buttons and title rows are gone), and Home / Traveling is a quiet chip that opens a short explanation (`ModeMenu` in `Shell.tsx`). History's "This week" is now "Last 7 days" with today at the far right.
 - 2026-11-30: Trips (migration 0014): plan trips ahead (place, dates, gym or not, jogging); Plan page card with "Plan around it" (asks the coach to adapt the program weeks the trip touches), Today banner when one starts (offers travel mode), a plane marker on trip days in the day strip, `add_trip` coach tool, and trips in the coach's context (`lib/trips.ts`).
+- 2026-12-07: People (migration 0015): admin invite on Profile (`People`, `/api/people`, one-time sign-in link, note for their coach); coach intro interview for someone new (Today "Meet your coach", intro starters, `save_intro`, `IntroCard` on Profile); workout sets (`lib/sets.ts`, `SetsCard`, Library shows your sets, `set_library_sets`, admin `propose_workout` shared + set, set on the workout page). Tests: `npm run test:sets`.
 - 2026-12-02: Coach pane: fixed text running off the right edge (long suggestion pills widened the pane's column); the message box grows as you type (`AutoTextarea`, also in Coach topics; Enter sends on a computer, new line on a phone) and keeps a half-typed message across reloads; after 8 hours of quiet (1 hour when a button brings a new subject) the coach opens a fresh chat with a one-tap "Continue" link to the last one.

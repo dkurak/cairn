@@ -1,6 +1,7 @@
 "use client";
 import { useRef, useState } from "react";
 import Link from "next/link";
+import { needsIntro } from "@/lib/sets";
 import { useApp } from "./AppProvider";
 import QuickCheck from "./QuickCheck";
 import { WatchLine } from "./WatchLine";
@@ -251,7 +252,16 @@ export default function DayView({ date }: { date: string }) {
                   <CardFoot title={todayTitle} />
                 </>
               )}
-              {next.type === "empty" && (
+              {next.type === "empty" && needsIntro(data.profile) && (
+                <>
+                  <div className="label">Welcome to Cairn</div>
+                  <div className="title">Meet your coach</div>
+                  <div className="note">A short chat so your plan fits you: what you love doing, what you don&apos;t, any injuries, your goals, your week, and your watch. Then the coach builds a program and your first week, ready to save.</div>
+                  <div className="row"><button className="primary" onClick={() => askCoach("Hi! I'm new - let's do my intro interview.")}>Start the intro</button></div>
+                  <LogShortcuts inline />
+                </>
+              )}
+              {next.type === "empty" && !needsIntro(data.profile) && (
                 <>
                   <div className="label">Up next</div>
                   <div className="title">No plan yet</div>

@@ -20,7 +20,7 @@ function WorkoutDiff({ p, data }: { p: WorkoutProposal; data: AppData }) {
   return (
     <>
       <div className="rundown-title">{base ? `Change: ${base.name}${base.name !== p.name ? ` → ${p.name}` : ""}` : `New workout: ${p.name}`}</div>
-      <span className="note">{SAVE_TARGET_NOTE[target]}{base && base.category !== p.category ? ` Category ${base.category} → ${p.category}.` : ""}</span>
+      <span className="note">{SAVE_TARGET_NOTE[target]}{base && base.category !== p.category ? ` Category ${base.category} → ${p.category}.` : ""}{p.set ? ` Set: ${p.set}.` : ""}</span>
       {p.blocks.map((b, i) => (
         <div className="block" key={i}>
           {b.label && <div className="block-label">{b.label}</div>}
