@@ -39,7 +39,7 @@ export default function WorkoutHistory({ w }: { w: Workout }) {
         tags: <>{v.version === w.version && <Tag>Current</Tag>}{v.version === onWatch && <Tag>On watch</Tag>}</>,
         body: (
           <>
-            <Rundown workout={{ ...w, name: v.name, rundown: v.rundown, notes: v.notes }} />
+            <Rundown workout={{ ...w, name: v.name, rundown: v.rundown, notes: v.notes, description: null }} />
             {v.notes && <p className="status">{v.notes}</p>}
             {canEdit && v.version !== w.version && <div className="row"><button onClick={() => restore(v)}>Restore v{v.version}</button></div>}
           </>

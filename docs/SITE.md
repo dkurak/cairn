@@ -4,7 +4,7 @@
 > an API route or a database migration updates this file in the same change. Add a line to the
 > [Changelog](#9-changelog) at the bottom. (The rule is also in `CLAUDE.md`, so cloud sessions follow it too.)
 
-As of 2026-12-07, migrations 0001-0015. (0015 people and sets: invite, intro interview, workout sets; without it those hide and everyone counts as having done the intro.) (0011 `coach_threads`: without it the coach is one long chat, as before.) (0008 `program_weeks` and 0009 draft weeks + week versions must be applied in Supabase for planning ahead; without them the app falls back to the old behavior and the program pages say so.)
+As of 2026-12-07, migrations 0001-0016. (0016 workout descriptions: without it workouts just show no description.) (0015 people and sets: invite, intro interview, workout sets; without it those hide and everyone counts as having done the intro.) (0011 `coach_threads`: without it the coach is one long chat, as before.) (0008 `program_weeks` and 0009 draft weeks + week versions must be applied in Supabase for planning ahead; without them the app falls back to the old behavior and the program pages say so.)
 
 ---
 
@@ -41,6 +41,7 @@ flowchart TD
   library --> garmin["/api/garmin (.fit / zip)"]
   today --> recap["/api/recap"]
   account --> people["/api/people (admin)"]
+  library --> describe["/api/describe"]
 ```
 
 ## 2. Frame and navigation
@@ -119,6 +120,7 @@ Built around **versatility** (how varied your training is), with weekly bars on 
 Activity types come from `groupOf` in `lib/stats.ts`: Gym & strength (library workouts and watch gym sessions), Backcountry ski, Resort ski, Bike, Run, Hike, Swim, Other. Each has a fixed colour, grouped by family and listed side by side: ski = blues (`--ski1` backcountry, `--ski2` resort), cardio = oranges (`--car1` bike, `--car2` run, `--car3` hike), plus gym (`--gymc`, purple), swim (`--swimc`, teal) and Other (muted). Watch gym sessions (`activities` table, migration 0010) count on days nothing gym-like was logged, unless the import linked them to a log entry. Charts: `charts/Charts.tsx`; numbers: `lib/stats.ts`.
 
 ### Library `/library`
+**Quick descriptions everywhere a workout shows** (`Rundown` + `Describe.tsx`): a one-liner under the name (Library rows, week tiles, Today), tap it for a short "about" (what it trains, length, effort, when it fits), tap a dotted-underlined exercise for a how-to cue. Written by `/api/describe` the first time a workout is shown (batched, 6 per call), saved on the workout (`description`, `description_version`) and rewritten when its version changes; shared ones are saved with the service key so it happens once for everyone.
 Shows your workout sets only when you've picked some (Profile > Workout sets; `myWorkouts` in `lib/sets.ts`: your own + your sets + anything in your plans), with "Show all N sets" / "Just mine" and a link to change them.
 Watch card (bundle the week's `.fit` files, "update watch" flags) - search + category pills - `WorkoutTile` rows that expand to the rundown with Change with coach, Download .fit, History and "Open the full page". Components: `WorkoutTile.tsx`, `Watch.tsx` (`WatchCard`, `WatchChip`, `useGarminDownload`), `WorkoutHistory.tsx`.
 
@@ -232,6 +234,7 @@ Still open:
 - 2026-11-30: Workout cards end with one footer (`cardfoot`): "Change this workout with the coach" (opens the coach with suggestion pills, nothing sent - `suggestCoach`) and "Or log:" shortcuts; a day that already has entries says "+ Log more" instead of a big button.
 - 2026-11-30: Top bar: the page title replaces the "Cairn" wordmark, **Ask coach** is a top-bar button on every page (opens the coach with that page's suggestion as a tappable pill - `usePageMeta` / `PageHeader` register it; the per-page Ask coach buttons and title rows are gone), and Home / Traveling is a quiet chip that opens a short explanation (`ModeMenu` in `Shell.tsx`). History's "This week" is now "Last 7 days" with today at the far right.
 - 2026-11-30: Trips (migration 0014): plan trips ahead (place, dates, gym or not, jogging); Plan page card with "Plan around it" (asks the coach to adapt the program weeks the trip touches), Today banner when one starts (offers travel mode), a plane marker on trip days in the day strip, `add_trip` coach tool, and trips in the coach's context (`lib/trips.ts`).
+- 2026-12-07: Quick workout descriptions (migration 0016, `/api/describe`, `Describe.tsx`): one line under every workout name, tap for more, tap an exercise for how to do it.
 - 2026-12-07: The intro ends with a starter set of new workouts designed for the person (not just library reuse), bundled into the program card.
 - 2026-12-07: People (migration 0015): admin invite on Profile (`People`, `/api/people`, one-time sign-in link, note for their coach); coach intro interview for someone new (Today "Meet your coach", intro starters, `save_intro`, `IntroCard` on Profile); workout sets (`lib/sets.ts`, `SetsCard`, Library shows your sets, `set_library_sets`, admin `propose_workout` shared + set, set on the workout page). Tests: `npm run test:sets`.
 - 2026-12-02: Coach pane: fixed text running off the right edge (long suggestion pills widened the pane's column); the message box grows as you type (`AutoTextarea`, also in Coach topics; Enter sends on a computer, new line on a phone) and keeps a half-typed message across reloads; after 8 hours of quiet (1 hour when a button brings a new subject) the coach opens a fresh chat with a one-tap "Continue" link to the last one.

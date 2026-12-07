@@ -18,7 +18,12 @@ export type Workout = {
   updated_at: string;
   /** migration 0015: the shared set it belongs to (null = its category) */
   collection?: string | null;
+  /** migration 0016: the quick description and the version it describes (undefined = column not there yet) */
+  description?: WorkoutDescription | null;
+  description_version?: number | null;
 };
+/** A workout in plain words: one line, a short paragraph, and a how-to cue per exercise. */
+export type WorkoutDescription = { short: string; about: string; exercises: Record<string, string> };
 
 /** Which version of a workout this person last downloaded for their watch. */
 export type GarminExport = { workout_id: string; version: number; exported_at: string };
