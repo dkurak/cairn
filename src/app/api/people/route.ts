@@ -22,11 +22,11 @@ async function adminOnly() {
   return { admin };
 }
 
-/** A sign-in link that works on any device (the callback verifies the token): good once, until it expires (Supabase's email link expiry, 1 hour by default). */
+/** A sign-in link that works on any device (/auth/confirm verifies the token when they tap, so link previews don't use it up): good once, until it expires (Supabase's email link expiry, 1 hour by default). */
 async function signInLink(admin: NonNullable<ReturnType<typeof createAdminClient>>, email: string, origin: string) {
   const { data, error } = await admin.auth.admin.generateLink({ type: "magiclink", email });
   if (error || !data?.properties?.hashed_token) throw new Error(error?.message ?? "Couldn't make a sign-in link");
-  return `${origin}/auth/callback?token_hash=${encodeURIComponent(data.properties.hashed_token)}&type=magiclink&next=/`;
+  return `${origin}/auth/confirm?token_hash=${encodeURIComponent(data.properties.hashed_token)}&type=magiclink&invite=1&next=/`;
 }
 
 async function allUsers(admin: NonNullable<ReturnType<typeof createAdminClient>>) {
