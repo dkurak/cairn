@@ -37,7 +37,7 @@ export default function Login() {
     const addr = email.trim();
     if (mode === "signin") {
       const { error } = await sb.auth.signInWithPassword({ email: addr, password });
-      if (error) { setState("error"); setMsg("That email and password didn't match. New here? Create an account. Forgot it? Use the link below."); }
+      if (error) { setState("error"); setMsg(`That email and password didn't match. ${SIGNUPS_OPEN ? "New here? Create an account." : "Just invited? Open your invite link first to set a password."} Forgot it? Use the link below.`); }
       else location.assign(next);
     } else if (mode === "signup") {
       if (password.length < 8) { setState("error"); setMsg("Use at least 8 characters for the password."); return; }
@@ -68,7 +68,7 @@ export default function Login() {
       {mode === "signup" && !SIGNUPS_OPEN ? (
         <div className="card stack">
           <h2 className="m0">Coming soon</h2>
-          <p className="m0">Cairn is being used by a small group while it gets built. Accounts for everyone are on the way.</p>
+          <p className="m0">Cairn is being used by a small group while it gets built. Accounts for everyone are on the way. Been invited? Open your invite link to get in.</p>
           <p className="m0 note">In the meantime you can look around: browse the workouts, or answer three questions and we'll suggest one.</p>
           <div className="row"><Link href="/browse" className="pill primary">Browse workouts</Link><Link href="/find" className="pill">Find a workout</Link></div>
           <button type="button" className="link" onClick={() => go("signin")}>Already have an account? Sign in</button>

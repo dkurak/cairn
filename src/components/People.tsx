@@ -89,7 +89,7 @@ export default function People() {
             <button className="primary" onClick={() => void copy(link.url)}>{copied ? "Copied" : "Copy link"}</button>
             <button onClick={() => setLink(null)}>Done</button>
           </div>
-          <span className="note">It signs them in once, on any device, and expires in about an hour. Make a new one any time (Sign-in link). Once in, they can set a password on their Profile, and the coach starts with a short intro chat.</span>
+          <span className="note">It signs them in once, on any device, and expires in about an hour. Make a new one any time (Sign-in link). Fine to text it. They tap Get started, pick a password, and the coach starts with a short intro chat.</span>
         </div>
       )}
 
