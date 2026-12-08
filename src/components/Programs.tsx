@@ -85,7 +85,7 @@ export default function Programs() {
             <div className="program-head"><Link href={programHref(active.id)} className="title">{active.title}</Link><span className="row nowrap gap-6">{health && health.state !== "unknown" && <Tag tone={health.tone}>{health.label}</Tag>}<Tag>{active.kind === "milestone" ? "Milestone" : "Active"}</Tag></span></div>
             <span className="note">{positionLabel(active, pos, crit ?? undefined)}</span>
             {active.goal && <span>{active.goal}</span>}
-            <PhaseBar phases={effectivePhases(active)} current={pos.phaseIndex} week={pos.week} hrefFor={(start, i) => programHref(active.id, i === pos.phaseIndex ? pos.week : start)} />
+            <PhaseBar phases={effectivePhases(active)} current={pos.phaseIndex} week={pos.week} />
             {pos.phase && <span className="note"><strong>{pos.phase}:</strong> {pos.phaseFocus}</span>}
             {crit && <CriteriaList crit={crit} />}
             {crit?.allMet && (
@@ -103,7 +103,7 @@ export default function Programs() {
               {pos.over && <button onClick={() => setStatus(active, "done")}>Mark done</button>}
               {crit && !crit.allMet && <button onClick={() => finish(active, true)}>Call it done</button>}
             </div>
-            <Link href={programHref(active.id)}>Program details ›</Link>
+            <Link href={programHref(active.id)}>See the whole program - every week, day by day ›</Link>
           </>
         );
       })() : (

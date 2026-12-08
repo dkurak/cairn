@@ -11,6 +11,7 @@ import { markDone, startNextWeek, unmarkDone } from "@/lib/actions";
 import { activePlan, doneMap, greenLight, upNext } from "@/lib/rules";
 import { shortDate as fmt } from "@/lib/format";
 import { optDone } from "@/lib/optimistic";
+import { activeProgram } from "@/lib/programs";
 
 /** What you're working toward (programs, goals), this week, and the two switches (where, and rehab mode). Everything you've done lives in History. */
 export default function Plan() {
@@ -21,6 +22,9 @@ export default function Plan() {
   const next = upNext(data);
   const wName = (id: string) => workouts.find((w) => w.id === id)?.name ?? "?";
   const doneCount = (plan?.items ?? []).filter((i) => dm[i.key]).length;
+  // the plan's program week ("Week 3 · Base"), when it was written for the active program; state.week is the old prototype counter
+  const prog = activeProgram(data);
+  const progWeek = !state.travel && prog && plan?.program_id === prog.id && plan.program_week ? plan.program_week : null;
   // always findable here; Today only shows it when a tour is close
   const gl = state.travel ? null : greenLight(state, data.log, !!plan?.items.some((i) => i.kind === "tour"));
 
@@ -36,8 +40,8 @@ export default function Plan() {
 
       <div className="two">
         <SectionCard
-          title={state.travel ? "Travel set" : `Week ${state.week}`}
-          aside={`${state.travel && state.travel_info?.returns ? `Back ${fmt(state.travel_info.returns)} · ` : ""}${state.phase === "calm" && !state.travel ? "Starts after calm-down" : `${doneCount} of ${plan?.items.length ?? 0}`}`}
+          title={state.travel ? "Travel set" : "This week"}
+          aside={`${state.travel && state.travel_info?.returns ? `Back ${fmt(state.travel_info.returns)} · ` : ""}${progWeek ? `Program wk ${progWeek} · ` : ""}${state.phase === "calm" && !state.travel ? "Starts after calm-down" : `${doneCount} of ${plan?.items.length ?? 0} done`}`}
         >
           {plan?.items.length ? (
             <ul className="week">

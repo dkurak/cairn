@@ -272,7 +272,7 @@ export default function DayView({ date }: { date: string }) {
               )}
               {next.type === "complete" && (
                 <>
-                  <div className="label">{state.travel ? "Travel set done" : `Week ${state.week} done`}</div>
+                  <div className="label">{state.travel ? "Travel set done" : "This week's plan done"}</div>
                   <div className="title">Nice work</div>
                   <div className="row"><button className="primary" onClick={() => run(() => startNextWeek(sb, state))}>{state.travel ? "Run the travel set again" : "Start next week"}</button></div>
                   <LogShortcuts inline />

@@ -93,7 +93,7 @@ What you're working toward, this week, and the two switches. Everything you've d
 | Plan-ahead / re-plan suggestion | `ProgramNudge` | only when the app thinks it helps (see Program planning rules) |
 | "You're set" tile | `ProgramAhead` | instead of the suggestion, when weeks ahead are planned |
 | Programs (active program, phase bar, Check in / Pause / This week, saved bank) | `Programs.tsx`, `PhaseBar.tsx` | the title and each phase link into the program and its weeks |
-| This week / Travel set (checklist, tap a number to mark done) + link to History | `plan/page.tsx` | left column |
+| This week / Travel set (checklist, tap a number to mark done; aside shows the program week the plan was written for and N of M done) + link to History | `plan/page.tsx` | left column |
 | Next-tour banner | `plan/page.tsx` | right column, only when relevant |
 | Goals | `plan/page.tsx` | text the coach keeps (`profiles.goals`) |
 | **Right now**: where you're training (home or trip details, edit, start over) and the rehab mode for the primary pain area ("Flared? Back to calm-down" / "Start the plan") | `RightNow.tsx` | the rehab row only shows for someone with a primary pain area (or in calm-down) |
@@ -245,3 +245,4 @@ Still open:
 - 2026-12-02: Coach pane: fixed text running off the right edge (long suggestion pills widened the pane's column); the message box grows as you type (`AutoTextarea`, also in Coach topics; Enter sends on a computer, new line on a phone) and keeps a half-typed message across reloads; after 8 hours of quiet (1 hour when a button brings a new subject) the coach opens a fresh chat with a one-tap "Continue" link to the last one.
 - 2026-12-07: History's top strip follows the range: Last 7 days (4 weeks), Last 13 weeks (Quarter), Last 12 months (Year and Max).
 - 2026-12-07: History top strip: week and month columns are shaded by days with a workout (out of 7 / the month's days) instead of dots.
+- 2026-12-08: Plan page: the week card is "This week" (aside "Program wk 3 · 1 of 7 done") instead of the old prototype counter ("Week 1", `state.week`), and the Programs card's phase bar is no longer a set of links (tapping a phase jumped to another page); "See the whole program" is the way in. Today's "Week N done" is "This week's plan done".
