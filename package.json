@@ -12,7 +12,7 @@
     "garmin:import": "tsx --env-file=.env.local scripts/garmin-import.mts",
     "test:garmin": "tsx scripts/test-garmin.mts",
     "test:programs": "tsx scripts/test-programs.mts",
-    "test": "tsx scripts/test-garmin.mts && tsx scripts/test-programs.mts && tsx scripts/test-travel.mts && tsx scripts/test-stats.mts && tsx scripts/test-watch.mts && tsx scripts/test-sets.mts && tsx scripts/test-fatigue.mts",
+    "test": "tsx scripts/test-garmin.mts && tsx scripts/test-programs.mts && tsx scripts/test-travel.mts && tsx scripts/test-stats.mts && tsx scripts/test-watch.mts && tsx scripts/test-sets.mts && tsx scripts/test-fatigue.mts && tsx scripts/test-board.mts",
     "test:travel": "tsx scripts/test-travel.mts",
     "ops:migrate": "tsx scripts/ops/migrate.mts",
     "ops:auth": "tsx scripts/ops/supabase-auth.mts",
@@ -20,7 +20,8 @@
     "test:stats": "tsx scripts/test-stats.mts",
     "test:watch": "tsx scripts/test-watch.mts",
     "test:sets": "tsx scripts/test-sets.mts",
-    "test:fatigue": "tsx scripts/test-fatigue.mts"
+    "test:fatigue": "tsx scripts/test-fatigue.mts",
+    "test:board": "tsx scripts/test-board.mts"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.14.0",

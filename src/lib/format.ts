@@ -14,3 +14,13 @@ export const dateWithYear = (iso: string, locale?: string) => parseISO(iso).toLo
 export const stampDate = (ts: string, locale?: string) => new Date(ts).toLocaleDateString(locale, { month: "short", day: "numeric", year: "numeric" });
 export const dateRange = (a: string, b: string) => `${shortDate(a)} - ${shortDate(b)}`;
 export const daysBetween = (a: string, b: string) => Math.round((+parseISO(b) - +parseISO(a)) / 86400000);
+/** A timestamp as "just now", "12 min ago", "3 hr ago", "yesterday", "5 days ago", then the date. */
+export const ago = (ts: string, now = Date.now()) => {
+  const min = Math.max(0, Math.floor((now - +new Date(ts)) / 60000));
+  if (min < 2) return "just now";
+  if (min < 60) return `${min} min ago`;
+  const days = daysBetween(localDay(new Date(ts)), localDay(new Date(now)));
+  if (days === 0 || min < 360) return `${Math.floor(min / 60)} hr ago`;
+  return days === 1 ? "yesterday" : days < 14 ? `${days} days ago` : shortDate(localDay(new Date(ts)));
+};
+const localDay = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;

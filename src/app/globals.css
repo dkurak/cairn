@@ -786,3 +786,22 @@ button.pill, a.pill { padding: 6px 14px; min-height: 0; height: auto; line-heigh
 .resume strong { color: var(--accent); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 /* watch details under a logged entry */
 .watchline { color: var(--muted); font-size: .85rem; white-space: nowrap; }
+
+/* people (admin): activity dots and the leaderboard */
+.kpis.three { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.personrow { display: grid; gap: 6px; width: 100%; min-width: 0; }
+.daydots { display: inline-flex; gap: 4px; }
+.daydots i { width: 14px; height: 14px; border-radius: 4px; background: var(--bg); border: 1px solid var(--line); }
+.daydots i.train { background: var(--accent); border-color: var(--accent); }
+.daydots i.open { border: 2px solid var(--accent); }
+.dotkey { display: flex; align-items: center; gap: 6px; }
+.fold { width: 100%; min-width: 0; }
+.fold .rowbtn { padding: 0; }
+.fold .rundown li { display: grid; align-items: start; gap: 2px 12px; } /* .list li would make it a flex row */
+.board { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; }
+.board li { display: grid; grid-template-columns: 28px minmax(0, 1fr); gap: 8px; align-items: center; }
+.board a { color: var(--ink); text-decoration: none; }
+.board .place { font-family: var(--font-display); font-size: 1.5rem; font-weight: 700; color: var(--muted); text-align: center; }
+.board .first .place { color: var(--accent); }
+.board .bar { height: 8px; border-radius: 4px; background: var(--bg); overflow: hidden; }
+.board .bar i { display: block; height: 100%; border-radius: 4px; background: var(--accent); }

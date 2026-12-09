@@ -205,6 +205,19 @@ export default function AppProvider({ initial, children }: { initial: AppData; c
     void run(() => patchState(sb, st.user_id, st.travel ? { travel_done: { ...st.travel_done, ...marks } } : { done: { ...st.done, ...marks } }), "Couldn't update your plan. Pull to refresh to try again.");
   }, [data, today, run, sb]);
 
+  // "last here" for the admin's People page (0018): a timestamp per day, at most every 10 minutes. Silent if it fails.
+  const pinged = useRef(0);
+  useEffect(() => {
+    const ping = () => {
+      if (document.visibilityState !== "visible" || Date.now() - pinged.current < 600000) return;
+      pinged.current = Date.now();
+      void sb.from("visits").upsert({ user_id: uid, day: todayISO(), last_at: new Date().toISOString() }, { onConflict: "user_id,day" }).then(() => {}, () => {});
+    };
+    ping();
+    document.addEventListener("visibilitychange", ping);
+    return () => document.removeEventListener("visibilitychange", ping);
+  }, [sb, uid]);
+
   const value: Ctx = { data, sb, uid, today, status, setStatus, run, openLog: setSheet, openTravel, saveProposal, askCoach, suggestCoach, page, setPage, coachOpen, setCoachOpen, outbox, clearOutbox: () => setOutbox(null) };
 
   return (

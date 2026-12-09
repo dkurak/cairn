@@ -14,6 +14,7 @@ const ICONS: Record<string, React.ReactNode> = {
   body: <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.5A4 4 0 0 1 19 10c0 5.6-7 10-7 10z" /></svg>,
   plan: <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="5" width="16" height="15" rx="2" /><path d="M4 10h16M9 3v4M15 3v4" /></svg>,
   history: <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2" /></svg>,
+  people: <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.5" /><path d="M2.5 20c0-4 3-6 6.5-6s6.5 2 6.5 6M16 5a3.5 3.5 0 0 1 0 6.5M18 14.5c2.2.8 3.5 2.7 3.5 5.5" /></svg>,
   library: <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h5v16H5zM10 4h5v16h-5zM16 6l4 1-3 13-4-1z" /></svg>,
 };
 const TABS = [
@@ -102,6 +103,7 @@ export default function Shell({ children }: { children: React.ReactNode }) {
               {ICONS[t.key]}<span>{t.label}</span>
             </Link>
           ))}
+          {profile.role === "admin" && <Link href="/people" aria-current={active("/people") ? "page" : undefined}>{ICONS.people}<span>People</span></Link>}
         </nav>
       </aside>
     </div>
