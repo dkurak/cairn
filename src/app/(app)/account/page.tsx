@@ -2,7 +2,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { useApp } from "@/components/AppProvider";
 import { IntroCard, SetsCard } from "@/components/AboutYou";
-import People from "@/components/People";
+import Link from "next/link";
 import { ConfirmButton, PageHeader, SectionCard } from "@/components/ui";
 import { setGoals } from "@/lib/actions";
 import { shortDate } from "@/lib/format";
@@ -84,6 +84,13 @@ export default function Account() {
     <div className="page">
       <PageHeader title="Profile" coach={{ text: "I'd like to update what you know about me: " }} />
 
+      {p.role === "admin" && (
+        <SectionCard title="People">
+          <span className="note">Who&apos;s active, the leaderboard, and adding someone.</span>
+          <div className="row"><Link href="/people" className="pill primary">Open People</Link></div>
+        </SectionCard>
+      )}
+
       <SectionCard title="About you" onSubmit={saveAbout}>
         <span className="note">The coach uses this to fit workouts to you. Only you can see it.</span>
         <label htmlFor="nm">Name</label>
@@ -150,7 +157,12 @@ export default function Account() {
         </form>
       </SectionCard>
 
-      {p.role === "admin" && <People />}
+      {p.role !== "admin" && (
+        <SectionCard title="What's shared">
+          <span className="note">Whoever runs Cairn can see your training: your plan and program, your workouts, what you logged with how it felt and tour vert, and when you were last here.</span>
+          <span className="note">The People page doesn&apos;t show your pain, fatigue, weight, notes, the rest of this page or your coach chats.</span>
+        </SectionCard>
+      )}
     </div>
   );
 }

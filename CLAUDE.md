@@ -52,6 +52,7 @@ Owner/admin: Dave. Other users (family, friends) can sign up and log their own w
 - `programs` (0007): goal programs - title, goal, kind 'event' (target_date) | 'ongoing' | 'milestone' (done when criteria - pain streaks, sessions, a clean tour - are met; e.g. rehab), weeks, days_per_week, status idea|active|paused|done (one active), phases [{name, weeks, focus}], preferences. Event phases are stretched/trimmed at the front so the taper ends at the event; weeks run Monday-Sunday and a Monday/Tuesday event ends training the Sunday before, so the taper is the week right before it (`trainingEnd` in `src/lib/programs.ts`)
 - `plan_state` (user_id pk, phase, travel bool, active_home_plan_id, active_travel_plan_id, done jsonb, travel_done jsonb, week int)
 - `log_entries` (id, user_id, date, kind: 'workout'|'tour'|'rest'|'hip_check', workout_id null, what text, pain_during, pain_next_am, hip_pain, feel, vert_ft, notes, created_at, updated_at)
+- `visits` (0018: user_id, day, last_at): when someone opened the app, for the admin People page
 - RLS: users read/write only their own plans, state and log. Shared workouts are readable by everyone and writable by admin only. Users can create private workouts (owner_id = self).
 - Seed: shared workouts from `data/workouts.json`, Dave's home and travel plans from the rules above, Dave's history from `data/history.json`.
 

@@ -1,108 +1,73 @@
 "use client";
-import { useCallback, useEffect, useState } from "react";
+// Pieces of the admin's People pages (/people and /people/[id]).
+import { useState } from "react";
 import { SectionCard, Tag } from "./ui";
-import { shortDate } from "@/lib/format";
+import type { BoardPerson, DayMark } from "@/lib/board";
 
-type Person = { id: string; name: string; email: string; role: string; joined: string; intro_done: boolean; last_log: string | null };
+/** POST /api/people. Returns the answer, or throws with a message to show. */
+export async function peoplePost(body: Record<string, unknown>) {
+  const r = await fetch("/api/people", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(j.error ?? "Something went wrong.");
+  return j;
+}
 
-/** Admin only (Profile page): who's on Cairn, add someone (sign-ups stay closed), and hand them a sign-in link. */
-export default function People() {
-  const [people, setPeople] = useState<Person[] | null>(null);
-  const [notes, setNotes] = useState<Record<string, string>>({});
-  const [err, setErr] = useState("");
+export function StatusTag({ p }: { p: BoardPerson }) {
+  const s = { active: ["good", "Active"], quiet: ["warn", "Quiet"], away: [undefined, "Away"], invited: ["accent", "Invite not used"] }[p.status] as ["good" | "warn" | "accent" | undefined, string];
+  return <Tag tone={s[0]}>{s[1]}</Tag>;
+}
+
+/** The last 14 days, today at the right. */
+export function DayDots({ strip }: { strip: DayMark[] }) {
+  const n = strip.filter((x) => x === "train").length;
+  return <span className="daydots" role="img" aria-label={`Trained ${n} of the last 14 days`}>{strip.map((m, i) => <i key={i} className={m} />)}</span>;
+}
+
+export function SendLink({ who, url, existed, onDone }: { who: string; url: string; existed?: boolean; onDone: () => void }) {
+  const [copied, setCopied] = useState(false);
+  return (
+    <div className="stack" role="status">
+      <strong>{existed === undefined ? `A link for ${who}.` : existed ? `${who} already has an account.` : `${who} is in.`} Send them this:</strong>
+      <input className="textinput" readOnly value={url} onFocus={(e) => e.target.select()} aria-label="Sign-in link" />
+      <div className="row">
+        <button className="primary" onClick={() => navigator.clipboard.writeText(url).then(() => setCopied(true), () => setCopied(false))}>{copied ? "Copied" : "Copy link"}</button>
+        <button onClick={onDone}>Done</button>
+      </div>
+      <span className="note">Fine to text it. It works once, on any device, and expires in about an hour. They tap Get started, pick a password, and the coach starts with a short intro chat.</span>
+    </div>
+  );
+}
+
+/** Sign-ups are closed: the admin adds people here and sends them a link. */
+export function AddPerson({ onAdded }: { onAdded: () => void }) {
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [note, setNote] = useState("");
   const [busy, setBusy] = useState(false);
-  const [link, setLink] = useState<{ who: string; url: string; existed?: boolean } | null>(null);
-  const [copied, setCopied] = useState(false);
-  const [editing, setEditing] = useState<string | null>(null);
-
-  const load = useCallback(async () => {
-    const r = await fetch("/api/people");
-    const j = await r.json().catch(() => ({}));
-    if (!r.ok) return setErr(j.error ?? "Couldn't load people.");
-    setPeople(j.people);
-    setNotes(j.notes ?? {});
-  }, []);
-  useEffect(() => { void load(); }, [load]);
-
-  async function post(body: Record<string, unknown>) {
-    setErr(""); setBusy(true); setCopied(false);
-    try {
-      const r = await fetch("/api/people", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
-      const j = await r.json().catch(() => ({}));
-      if (!r.ok) { setErr(j.error ?? "Something went wrong."); return null; }
-      return j;
-    } finally { setBusy(false); }
-  }
-
+  const [err, setErr] = useState("");
+  const [link, setLink] = useState<{ who: string; url: string; existed: boolean } | null>(null);
   async function invite(e: React.FormEvent) {
     e.preventDefault();
-    const j = await post({ action: "invite", name, email, note });
-    if (!j) return;
-    setLink({ who: name || email, url: j.link, existed: j.existed });
-    setName(""); setEmail(""); setNote("");
-    void load();
+    setErr(""); setBusy(true);
+    try {
+      const j = await peoplePost({ action: "invite", name, email, note });
+      setLink({ who: name || email, url: j.link, existed: j.existed });
+      setName(""); setEmail(""); setNote("");
+      onAdded();
+    } catch (x) { setErr(x instanceof Error ? x.message : "Something went wrong."); }
+    setBusy(false);
   }
-
-  async function copy(text: string) {
-    try { await navigator.clipboard.writeText(text); setCopied(true); } catch { setCopied(false); }
-  }
-
+  if (link) return <SectionCard title="Add someone"><SendLink key={link.url} {...link} onDone={() => setLink(null)} /></SectionCard>;
   return (
-    <SectionCard title="People" aside={people ? `${people.length} on Cairn` : undefined}>
+    <SectionCard title="Add someone" onSubmit={invite}>
       <span className="note">Sign-ups are closed, so add people here. Each gets their own plan, log, workouts and coach.</span>
-      {people && (
-        <ul className="list">
-          {people.map((p) => (
-            <li key={p.id}>
-              <span>
-                <strong>{p.name}</strong>{p.role === "admin" && <> <Tag>admin</Tag></>}{!p.intro_done && <> <Tag>intro to do</Tag></>}<br />
-                <span className="meta">{p.email} · joined {shortDate(p.joined)}{p.last_log ? ` · last log ${shortDate(p.last_log)}` : " · nothing logged yet"}</span>
-                {editing === p.id && (
-                  <span className="stack">
-                    <textarea className="textinput" rows={3} value={notes[p.id] ?? ""} onChange={(e) => setNotes({ ...notes, [p.id]: e.target.value })} aria-label={`Note for ${p.name}'s coach`} />
-                    <span className="row">
-                      <button className="primary" disabled={busy} onClick={async () => { if (await post({ action: "note", id: p.id, note: notes[p.id] ?? "" })) setEditing(null); }}>Save note</button>
-                      <button onClick={() => setEditing(null)}>Cancel</button>
-                    </span>
-                  </span>
-                )}
-              </span>
-              {p.role !== "admin" && (
-                <span className="row nowrap gap-6 self-start">
-                  <button className="link" onClick={() => setEditing(editing === p.id ? null : p.id)}>Coach note</button>
-                  <button className="link" disabled={busy} onClick={async () => { const j = await post({ action: "link", id: p.id }); if (j) setLink({ who: p.name, url: j.link }); }}>Sign-in link</button>
-                </span>
-              )}
-            </li>
-          ))}
-        </ul>
-      )}
-
-      {link && (
-        <div className="stack" role="status">
-          <strong>{link.existed ? `${link.who} already has an account.` : `${link.who} is in.`} Send them this link:</strong>
-          <input className="textinput" readOnly value={link.url} onFocus={(e) => e.target.select()} aria-label="Sign-in link" />
-          <div className="row">
-            <button className="primary" onClick={() => void copy(link.url)}>{copied ? "Copied" : "Copy link"}</button>
-            <button onClick={() => setLink(null)}>Done</button>
-          </div>
-          <span className="note">It signs them in once, on any device, and expires in about an hour. Make a new one any time (Sign-in link). Once in, they can set a password on their Profile, and the coach starts with a short intro chat.</span>
-        </div>
-      )}
-
-      <form className="stack" onSubmit={invite}>
-        <strong>Add someone</strong>
-        <label htmlFor="inv-name">First name</label>
-        <input id="inv-name" className="textinput" value={name} onChange={(e) => setName(e.target.value)} autoComplete="off" />
-        <label htmlFor="inv-email">Email</label>
-        <input id="inv-email" className="textinput" type="email" value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="off" required />
-        <label htmlFor="inv-note">Note for their coach (optional)</label>
-        <textarea id="inv-note" className="textinput" rows={3} value={note} onChange={(e) => setNote(e.target.value)} placeholder="What you know that would help: which workout set to lead with, what they're into, anything to go easy on. The coach checks it with them." />
-        <div className="row"><button className="primary" disabled={busy || !email}>Add and get a sign-in link</button></div>
-      </form>
+      <label htmlFor="inv-name">First name</label>
+      <input id="inv-name" className="textinput" value={name} onChange={(e) => setName(e.target.value)} autoComplete="off" />
+      <label htmlFor="inv-email">Email</label>
+      <input id="inv-email" className="textinput" type="email" value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="off" required />
+      <label htmlFor="inv-note">Note for their coach (optional)</label>
+      <textarea id="inv-note" className="textinput" rows={3} value={note} onChange={(e) => setNote(e.target.value)} placeholder="What you know that would help: which workout set to lead with, what they're into, anything to go easy on. The coach checks it with them." />
+      <div className="row"><button className="primary" disabled={busy || !email}>Add and get a sign-in link</button></div>
       {err && <span className="status" role="alert">{err}</span>}
     </SectionCard>
   );

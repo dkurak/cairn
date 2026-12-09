@@ -1,63 +1,24 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { createClient } from "@/lib/supabase/server";
-import { createAdminClient } from "@/lib/supabase/admin";
+import { adminOnly, allUsers, dayParam, loadBoard, type Admin } from "@/lib/people";
 
 // People (admin only). Sign-ups stay closed: the admin adds someone here and gets a one-time sign-in link to send them.
-//   GET                                       -> everyone: name, email, joined, intro done, last log
+//   GET                                       -> ?today=: everyone, with when they were last here, their last 14 days and leaderboard numbers (lib/people.ts)
 //   POST { action: "invite", name, email, note } -> creates the account (or finds it), saves the note for the coach, returns a link
 //   POST { action: "link", id }                  -> a fresh sign-in link for someone already here
 //   POST { action: "note", id, note }            -> change the note the coach reads
 
-type Person = { id: string; name: string; email: string; role: string; joined: string; intro_done: boolean; last_log: string | null };
-
-async function adminOnly() {
-  const sb = await createClient();
-  const { data: claims } = await sb.auth.getClaims();
-  const uid = claims?.claims?.sub;
-  if (!uid) return { error: NextResponse.json({ error: "Sign in first" }, { status: 401 }) };
-  const { data: me } = await sb.from("profiles").select("role").eq("id", uid).single();
-  if (me?.role !== "admin") return { error: NextResponse.json({ error: "Admins only" }, { status: 403 }) };
-  const admin = createAdminClient();
-  if (!admin) return { error: NextResponse.json({ error: "Adding people needs SUPABASE_SERVICE_ROLE_KEY on the server (Vercel env vars)." }, { status: 500 }) };
-  return { admin };
-}
-
-/** A sign-in link that works on any device (the callback verifies the token): good once, until it expires (Supabase's email link expiry, 1 hour by default). */
-async function signInLink(admin: NonNullable<ReturnType<typeof createAdminClient>>, email: string, origin: string) {
+/** A sign-in link that works on any device (/auth/confirm verifies the token when they tap, so link previews don't use it up): good once, until it expires (Supabase's email link expiry, 1 hour by default). */
+async function signInLink(admin: Admin, email: string, origin: string) {
   const { data, error } = await admin.auth.admin.generateLink({ type: "magiclink", email });
   if (error || !data?.properties?.hashed_token) throw new Error(error?.message ?? "Couldn't make a sign-in link");
-  return `${origin}/auth/callback?token_hash=${encodeURIComponent(data.properties.hashed_token)}&type=magiclink&next=/`;
+  return `${origin}/auth/confirm?token_hash=${encodeURIComponent(data.properties.hashed_token)}&type=magiclink&invite=1&next=/`;
 }
 
-async function allUsers(admin: NonNullable<ReturnType<typeof createAdminClient>>) {
-  const users: { id: string; email?: string; created_at: string }[] = [];
-  for (let page = 1; page < 20; page++) {
-    const { data, error } = await admin.auth.admin.listUsers({ page, perPage: 200 });
-    if (error) throw error;
-    users.push(...data.users);
-    if (data.users.length < 200) break;
-  }
-  return users;
-}
-
-export async function GET() {
+export async function GET(req: NextRequest) {
   const a = await adminOnly();
   if (a.error) return a.error;
   try {
-    const users = await allUsers(a.admin);
-    const { data: profiles } = await a.admin.from("profiles").select("*");
-    const people: Person[] = [];
-    for (const u of users) {
-      const p = (profiles ?? []).find((x: { id: string }) => x.id === u.id) as Record<string, unknown> | undefined;
-      const { data: last } = await a.admin.from("log_entries").select("date").eq("user_id", u.id).order("date", { ascending: false }).limit(1).maybeSingle();
-      people.push({
-        id: u.id, email: u.email ?? "", name: String(p?.display_name ?? u.email ?? ""), role: String(p?.role ?? "member"), joined: u.created_at.slice(0, 10),
-        // without migration 0015 there's no onboarded_at: count everyone as done
-        intro_done: !(p && "onboarded_at" in p && p.onboarded_at === null), last_log: last?.date ?? null,
-      });
-    }
-    people.sort((x, y) => (x.role === "admin" ? -1 : y.role === "admin" ? 1 : x.joined.localeCompare(y.joined)));
-    return NextResponse.json({ people, notes: Object.fromEntries((profiles ?? []).map((p: Record<string, unknown>) => [p.id, String(p.coach_note ?? "")])) });
+    return NextResponse.json({ people: await loadBoard(a.admin, dayParam(req.nextUrl.searchParams.get("today"))) });
   } catch (e) {
     console.error("people list failed", e);
     return NextResponse.json({ error: "Couldn't load people." }, { status: 500 });
