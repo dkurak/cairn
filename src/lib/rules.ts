@@ -161,31 +161,70 @@ export function matchAhead(items: PlanItem[], done: Record<string, string>, what
 }
 
 const DOW3 = ["sun", "mon", "tue", "wed", "thu", "fri", "sat"];
+
+/** The Monday on or before a date: plan and program weeks run Monday to Sunday. */
+export const mondayOf = (iso: string) => addDays(iso, -((new Date(iso + "T12:00:00").getDay() + 6) % 7));
+
+/** The dates a plan's sessions can come from. `end` is null when the plan has no fixed end. */
+export type PlanWindow = { from: string; end: string | null };
+
+/**
+ * Which logged sessions can count toward a plan. A program week covers its own Monday-Sunday (so last week's
+ * sessions never tick this week's items, however the days line up); a home plan the week it was saved in (the coach
+ * often writes one midweek, listing the days already done); a travel plan the week before the save, since a trip
+ * can start on any day.
+ */
+export function planWindow(plan: Pick<Plan, "kind" | "program_id" | "program_week">, saved: string, programs?: { id: string; start_date?: string | null }[]): PlanWindow {
+  const p = plan.program_id && plan.program_week ? programs?.find((x) => x.id === plan.program_id) : undefined;
+  if (p?.start_date && plan.program_week) {
+    const anchor = mondayOf(p.start_date);
+    const week = plan.program_week;
+    return { from: week === 1 ? p.start_date : addDays(anchor, 7 * (week - 1)), end: addDays(anchor, 7 * week - 1) };
+  }
+  return { from: plan.kind === "home" ? mondayOf(saved) : addDays(saved, -6), end: null };
+}
+
 /**
  * Can a session on `date` be this plan item? A plan is often written partway through the week it covers (the coach
- * lists the days already done too), so an item labelled with a weekday ("Sat") takes a session from that weekday in
- * the week before the plan was saved, and one labelled with a date ("Sat 12/5") only that date. Items without a day
- * ("Hotel", "Day 3") only take sessions from the day the plan was saved on.
+ * lists the days already done too), so an item labelled with a weekday ("Sat") takes a session from that weekday
+ * since the start of the plan's window (by default the week before the save), and one labelled with a date
+ * ("Sat 12/5") only that date. Items without a day ("Hotel", "Day 3") only take sessions from the day the plan was
+ * saved on. Nothing past the window's end counts.
  */
-export function dayFits(it: PlanItem, date: string, saved: string) {
+export function dayFits(it: PlanItem, date: string, saved: string, win: PlanWindow = { from: addDays(saved, -6), end: null }) {
+  if (date < win.from || (win.end && date > win.end)) return false;
   const label = it.day.trim().toLowerCase();
   const md = /(\d{1,2})\/(\d{1,2})/.exec(label);
   if (md) return Number(date.slice(5, 7)) === Number(md[1]) && Number(date.slice(8, 10)) === Number(md[2]);
   const dow = DOW3.indexOf(label.slice(0, 3));
-  if (dow >= 0) return new Date(date + "T12:00:00").getDay() === dow && date >= addDays(saved, -6);
+  if (dow >= 0) return new Date(date + "T12:00:00").getDay() === dow;
   return date >= saved;
 }
 
 /**
  * Catch the plan up with what was logged since it was saved: sessions that weren't logged through "Done - log it"
  * (or that skipped past a missed day) tick their item now. Returns the new marks (date or "skipped"), or null.
- * Never undoes a mark; a session already behind a ticked item (same day, same workout) isn't counted twice.
+ * Never undoes a good mark; a session already behind a ticked item (same day, same workout) isn't counted twice.
+ * One exception: a program week's item ticked by a session from outside that week (an older version of this check
+ * let last week's sessions through) is cleared, along with the skips, and the week is caught up again. Cleared
+ * keys come back as null.
  */
-export function planCatchUp(data: Pick<AppData, "plans" | "state" | "log" | "workouts">, today: string): Record<string, string> | null {
+export function planCatchUp(data: Pick<AppData, "plans" | "state" | "log" | "workouts"> & { programs?: { id: string; start_date?: string | null }[] }, today: string): Record<string, string | null> | null {
   const plan = activePlan(data);
   const since = plan?.updated_at?.slice(0, 10);
   if (!plan?.items.length || !since) return null;
+  const win = planWindow(plan, since, data.programs);
   const done: Record<string, string> = { ...doneMap(data.state) };
+  const cleared: Record<string, null> = {};
+  if (win.end) {
+    const outside = (d: string) => d !== "skipped" && (d < win.from || d > win.end!);
+    if (plan.items.some((it) => done[it.key] && outside(done[it.key]))) {
+      for (const it of plan.items) {
+        const d = done[it.key];
+        if (d && (d === "skipped" || outside(d))) { delete done[it.key]; cleared[it.key] = null; }
+      }
+    }
+  }
   const used = new Set<string>();
   for (const it of plan.items) {
     const d = done[it.key];
@@ -199,17 +238,18 @@ export function planCatchUp(data: Pick<AppData, "plans" | "state" | "log" | "wor
   plan.items.forEach((it, i) => {
     if (done[it.key] !== "skipped") return;
     const limit = plan.items.slice(i + 1).map((x) => done[x.key]).find((v) => v && v !== "skipped") ?? today;
-    const e = data.log.find((x) => !used.has(x.id) && x.date <= limit && dayFits(it, x.date, since) && itemMatches(it, x.what, data.workouts, data.log));
+    const e = data.log.find((x) => !used.has(x.id) && x.date <= limit && dayFits(it, x.date, since, win) && itemMatches(it, x.what, data.workouts, data.log));
     if (e) { used.add(e.id); done[it.key] = adds[it.key] = e.date; }
   });
   const logs = data.log
-    .filter((e) => !used.has(e.id) && e.date >= addDays(since, -6) && e.date <= today && (e.kind === "workout" || e.kind === "tour" || e.kind === "rest"))
+    .filter((e) => !used.has(e.id) && e.date >= win.from && e.date <= today && (e.kind === "workout" || e.kind === "tour" || e.kind === "rest"))
     .sort((a, b) => (a.date === b.date ? (a.created_at < b.created_at ? -1 : 1) : a.date < b.date ? -1 : 1));
   for (const e of logs) {
-    const m = matchAhead(plan.items, done, [e.what], data.workouts, data.log, (it) => dayFits(it, e.date, since));
+    const m = matchAhead(plan.items, done, [e.what], data.workouts, data.log, (it) => dayFits(it, e.date, since, win));
     if (!m) continue;
     for (const k of m.skipped) done[k] = adds[k] = "skipped";
     done[m.key] = adds[m.key] = e.date;
   }
-  return Object.keys(adds).length ? adds : null;
+  const out: Record<string, string | null> = { ...cleared, ...adds };
+  return Object.keys(out).length ? out : null;
 }

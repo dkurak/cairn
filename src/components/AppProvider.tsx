@@ -202,7 +202,10 @@ export default function AppProvider({ initial, children }: { initial: AppData; c
     if (caught.current === key) return; // once per change per session, even if the save fails
     caught.current = key;
     const st = data.state;
-    void run(() => patchState(sb, st.user_id, st.travel ? { travel_done: { ...st.travel_done, ...marks } } : { done: { ...st.done, ...marks } }), "Couldn't update your plan. Pull to refresh to try again.");
+    // null = a mark to clear (a session from outside the plan's week had ticked it)
+    const merge = (prev: Record<string, string> | null | undefined) =>
+      Object.fromEntries(Object.entries({ ...(prev ?? {}), ...marks }).filter((kv): kv is [string, string] => kv[1] != null));
+    void run(() => patchState(sb, st.user_id, st.travel ? { travel_done: merge(st.travel_done) } : { done: merge(st.done) }), "Couldn't update your plan. Pull to refresh to try again.");
   }, [data, today, run, sb]);
 
   const value: Ctx = { data, sb, uid, today, status, setStatus, run, openLog: setSheet, openTravel, saveProposal, askCoach, suggestCoach, page, setPage, coachOpen, setCoachOpen, outbox, clearOutbox: () => setOutbox(null) };
