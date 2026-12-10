@@ -1,11 +1,11 @@
 // Goal programs: where you are in one (week, phase, days to go) and what to show the coach.
 import type { AppData, Criterion, LogEntry, Plan, Program, ProgramPhase } from "./types";
-import { addDays, checksFor, primaryArea, todayISO } from "./rules";
+import { addDays, checksFor, mondayOf, primaryArea, todayISO } from "./rules";
 
 const days = (a: string, b: string) => Math.round((+new Date(b + "T12:00:00") - +new Date(a + "T12:00:00")) / 86400000);
 
-/** The Monday on or before a date: program weeks run Monday to Sunday, so a program started mid-week has a short first week. */
-export const mondayOf = (iso: string) => addDays(iso, -((new Date(iso + "T12:00:00").getDay() + 6) % 7));
+/** Program weeks run Monday to Sunday, so a program started mid-week has a short first week. */
+export { mondayOf };
 
 /**
  * The last day of training before an event. A Monday or Tuesday event leaves only a day or two of its own week

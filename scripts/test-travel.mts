@@ -134,4 +134,40 @@ await test("day labels keep old sessions off the wrong day", () => {
   assert.equal(dayFits(dated, "2026-12-05", "2026-12-02"), true);
   assert.equal(dayFits(dated, "2026-11-28", "2026-12-02"), false);
 });
+// A program week, Thursday Dec 10: last week's sessions (same shape, same weekdays) must not tick this week's items
+{
+  const pw = (key: string, day: string, title: string, kind: string, ids: string[] = []) => ({ key, day, title, kind, workout_ids: ids, note: "" });
+  const items = [pw("a", "Mon", "STR1", "workout", ["s1"]), pw("b", "Tue", "Rest", "rest"), pw("c", "Wed", "STR2", "workout", ["s2"]), pw("d", "Thu", "Easy run 30 min", "workout"), pw("e", "Fri", "Rest", "rest"), pw("f", "Sat", "Tour", "tour"), pw("g", "Sun", "STR1", "workout", ["s1"])];
+  const L = (date: string, what: string, kind = "workout") => ({ id: date + what, date, what, kind, created_at: date + "T18:00:00Z" });
+  const log = [L("2026-12-01", "STR1"), L("2026-12-02", "STR2"), L("2026-12-03", "Run"), L("2026-12-04", "Rest", "rest"), L("2026-12-05", "Tour", "tour"), L("2026-12-06", "STR1"), L("2026-12-07", "STR1"), L("2026-12-09", "STR2")];
+  const programs = [{ id: "p", start_date: "2026-11-23" }]; // week 3 = Mon Dec 7 - Sun Dec 13
+  const weekData = (done: Record<string, string>, updated_at = "2026-12-07T06:00:00Z") => ({
+    workouts: [{ id: "s1", name: "STR1" }, { id: "s2", name: "STR2" }], log, programs,
+    plans: [{ id: "h", owner_id: "u", kind: "home", items, updated_at, program_id: "p", program_week: 3 }],
+    state: { user_id: "u", phase: "build", travel: false, active_home_plan_id: "h", done, travel_done: {} },
+  }) as any;
+  await test("mid-week: last week's sessions don't tick this program week's items", () => {
+    const marks = planCatchUp(weekData({}), "2026-12-10");
+    assert.deepEqual(marks, { a: "2026-12-07", b: "skipped", c: "2026-12-09" });
+    const after = weekData(marks as Record<string, string>);
+    assert.equal((upNext(after) as any).item.key, "d"); // Thursday's run is up next, not "week complete"
+    assert.equal(planCatchUp(after, "2026-12-10"), null);
+  });
+  await test("mid-week: a plan drafted on Sunday doesn't take that Sunday's session", () => {
+    assert.deepEqual(planCatchUp(weekData({}, "2026-12-06T20:00:00Z"), "2026-12-10"), { a: "2026-12-07", b: "skipped", c: "2026-12-09" });
+  });
+  await test("mid-week: marks left by last week's sessions are cleared and the week caught up again", () => {
+    const bad = { a: "skipped", b: "skipped", c: "2026-12-02", d: "2026-12-03", e: "2026-12-04", f: "2026-12-05", g: "2026-12-06" };
+    const marks = planCatchUp(weekData(bad), "2026-12-10");
+    assert.deepEqual(marks, { a: "2026-12-07", b: "skipped", c: "2026-12-09", d: null, e: null, f: null, g: null });
+    const done = Object.fromEntries(Object.entries({ ...bad, ...marks }).filter(([, v]) => v != null)) as Record<string, string>;
+    assert.equal((upNext(weekData(done)) as any).item.key, "d");
+    assert.equal(planCatchUp(weekData(done), "2026-12-10"), null);
+  });
+  await test("mid-week: a home plan with no program also ignores the week before the save", () => {
+    const d = weekData({}, "2026-12-08T06:00:00Z"); // saved Tuesday, no program
+    d.plans[0].program_id = null; d.plans[0].program_week = null;
+    assert.deepEqual(planCatchUp(d, "2026-12-10"), { a: "2026-12-07", b: "skipped", c: "2026-12-09" });
+  });
+}
 console.log(`${n} passed`);
