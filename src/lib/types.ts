@@ -190,6 +190,8 @@ export type ProgramWeekVersion = { id: string; program_week_id: string; revision
 export type Activity = {
   id: string; external_id: string; date: string; name: string; seconds: number | null; log_entry_id: string | null;
   avg_hr: number | null; max_hr: number | null; calories: number | null; meters: number | null; ascent_m: number | null;
+  /** 0019: resort ski stats (descent was always stored) and the watch's sport codes */
+  descent_m?: number | null; runs?: number | null; max_speed?: number | null; sport?: number | null; sub_sport?: number | null;
 };
 
 export type AppData = {

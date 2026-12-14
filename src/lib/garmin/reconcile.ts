@@ -22,13 +22,18 @@ export type ImportStep =
 export type NewLogEntry = { date: string; kind: "workout" | "tour"; what: string; workout_id: string | null; notes: string; vert_ft: number | null };
 
 const ft = (m: number) => Math.round(m * 3.28084);
+const mph = (ms: number) => Math.round(ms * 2.23694);
 
 /** "Garmin · 42 min · 2.5 mi · 1,200 ft up · avg HR 118" - the shape History already reads minutes and miles from. */
 export function watchNotes(a: WatchActivity, what: string) {
   const bits = ["Garmin"];
   if (a.seconds) bits.push(`${Math.round(a.seconds / 60)} min`);
   if (a.meters && a.meters > 200) bits.push(`${(a.meters / 1609.34).toFixed(1)} mi`);
-  if (what === "Resort ski") { if (a.descentM) bits.push(`${ft(a.descentM).toLocaleString("en-US")} ft down`); }
+  if (what === "Resort ski") {
+    if (a.runs) bits.push(`${a.runs} run${a.runs === 1 ? "" : "s"}`);
+    if (a.descentM) bits.push(`${ft(a.descentM).toLocaleString("en-US")} ft down`);
+    if (a.maxSpeed) bits.push(`top ${mph(a.maxSpeed)} mph`);
+  }
   else if (a.ascentM && a.ascentM > 15) bits.push(`${ft(a.ascentM).toLocaleString("en-US")} ft up`);
   if (a.avgHr) bits.push(`avg HR ${a.avgHr}`);
   return bits.join(" · ");
@@ -86,12 +91,20 @@ export function reconcile(acts: WatchActivity[], data: { log: LogEntry[]; workou
   return steps;
 }
 
-/** "42 min · avg HR 118 · max 151 · 310 kcal" for a logged entry's watch activity. */
-export function watchSummary(a: Pick<Activity, "seconds" | "avg_hr" | "max_hr" | "calories" | "meters" | "ascent_m">) {
+/**
+ * "42 min · avg HR 118 · max 151 · 310 kcal" for a logged entry's watch activity. A resort ski day shows runs, vert
+ * down and top speed instead of "ft up" (its ascent is mostly the lifts).
+ */
+export function watchSummary(a: Pick<Activity, "seconds" | "avg_hr" | "max_hr" | "calories" | "meters" | "ascent_m"> & Partial<Pick<Activity, "descent_m" | "runs" | "max_speed" | "sport" | "sub_sport" | "name">>) {
   const bits: string[] = [];
+  const resort = a.runs != null || (a.sport === 13 && a.sub_sport !== 37 && !/backcountry|tour/i.test(a.name ?? ""));
   if (a.seconds) bits.push(`${Math.round(a.seconds / 60)} min`);
   if (a.meters && a.meters > 200) bits.push(`${(a.meters / 1609.34).toFixed(1)} mi`);
-  if (a.ascent_m && a.ascent_m > 15) bits.push(`${ft(a.ascent_m).toLocaleString("en-US")} ft up`);
+  if (resort) {
+    if (a.runs) bits.push(`${a.runs} run${a.runs === 1 ? "" : "s"}`);
+    if (a.descent_m && a.descent_m > 15) bits.push(`${ft(a.descent_m).toLocaleString("en-US")} ft down`);
+    if (a.max_speed) bits.push(`top ${mph(a.max_speed)} mph`);
+  } else if (a.ascent_m && a.ascent_m > 15) bits.push(`${ft(a.ascent_m).toLocaleString("en-US")} ft up`);
   if (a.avg_hr) bits.push(`avg HR ${a.avg_hr}${a.max_hr ? ` (max ${a.max_hr})` : ""}`);
   if (a.calories) bits.push(`${a.calories} kcal`);
   return bits.join(" · ");

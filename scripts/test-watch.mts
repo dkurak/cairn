@@ -15,6 +15,33 @@ test("reads an activity file: totals, local day and the workout followed", () =>
   assert.throws(() => readActivityFit(new Uint8Array(20), "x.fit"));
 });
 
+// a tiny resort ski file: one session, then 3 run splits and 2 lift splits, the way newer watches write them
+function skiFit(withSplits: boolean) {
+  const out: number[] = [];
+  const u16 = (v: number) => [v & 0xff, v >> 8], u32 = (v: number) => [v & 0xff, (v >> 8) & 0xff, (v >> 16) & 0xff, v >>> 24];
+  // session: 5 sport, 6 sub_sport, 8 timer, 22 ascent, 23 descent, 15 max_speed
+  out.push(0x40, 0, 0, ...u16(18), 6, 5, 1, 0x00, 6, 1, 0x00, 8, 4, 0x86, 22, 2, 0x84, 23, 2, 0x84, 15, 2, 0x84);
+  out.push(0x00, 13, 38, ...u32(3480 * 1000), ...u16(1987), ...u16(1950), ...u16(withSplits ? 0xffff : 18000));
+  if (withSplits) {
+    out.push(0x41, 0, 0, ...u16(312), 3, 0, 1, 0x00, 14, 2, 0x84, 25, 4, 0x86);
+    for (const [type, down, speed] of [[29, 640, 17000], [28, 0, 5000], [29, 660, 19100], [28, 0, 5000], [29, 650, 16000]]) out.push(0x01, type, ...u16(down), ...u32(speed));
+  }
+  const body = new Uint8Array(out), head = new Uint8Array(14);
+  const v = new DataView(head.buffer); v.setUint8(0, 14); v.setUint32(4, body.length, true); head.set([...".FIT"].map((c) => c.charCodeAt(0)), 8);
+  return new Uint8Array([...head, ...body, 0, 0]);
+}
+test("resort ski: runs, descent and top speed", () => {
+  const [a] = readActivityFit(skiFit(true), "2026-12-13-09-00-00.fit");
+  assert.deepEqual([a.runs, a.descentM, a.ascentM, Math.round(a.maxSpeed! * 10) / 10], [3, 1950, 1987, 19.1]);
+  const [b] = readActivityFit(skiFit(false), "2026-12-13-09-00-00.fit");
+  assert.deepEqual([b.runs, b.maxSpeed], [null, 18]);
+  assert.equal(watchSummary({ seconds: 3480, avg_hr: 90, max_hr: 123, calories: 221, meters: 18186, ascent_m: 1987, descent_m: 1950, runs: 3, max_speed: 19.1, sport: 13, sub_sport: 38, name: "Ski" }),
+    "58 min · 11.3 mi · 3 runs · 6,398 ft down · top 43 mph · avg HR 90 (max 123) · 221 kcal");
+  // imported before runs were kept: still shows descent, not the lift vert
+  assert.equal(watchSummary({ seconds: 3480, avg_hr: null, max_hr: null, calories: null, meters: null, ascent_m: 1987, descent_m: 1950, sport: 13, sub_sport: 38, name: "Ski" }), "58 min · 6,398 ft down");
+  assert.equal(watchSummary({ seconds: 3480, avg_hr: null, max_hr: null, calories: null, meters: null, ascent_m: 457, descent_m: 450, sport: 13, sub_sport: 37, name: "Backcountry Ski" }), "58 min · 1,499 ft up");
+});
+
 // Dave's week: TRV2 done on the watch but never logged; Sun-Tue logged by hand; Wed a gym session nobody logged
 const workouts: any[] = [{ id: "t1", name: "TRV1 Hotel Hip", owner_id: null }, { id: "t2", name: "TRV2 Rings", owner_id: null }, { id: "t3", name: "TRV3 Hotel Upper", owner_id: null }];
 const entry = (id: string, date: string, what: string, wid: string | null, kind = "workout") => ({ id, user_id: "u", date, kind, workout_id: wid, what, pain_during: 1, pain_next_am: null, feel: "Good", vert_ft: null, notes: "", created_at: date + "T15:00:00Z" });
