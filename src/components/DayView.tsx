@@ -101,11 +101,13 @@ export default function DayView({ date }: { date: string }) {
   /** the day a program is aiming at (an event's date): it gets its own tile and a star in the strip */
   const goalOn = (d: string) => data.programs.find((x) => x.target_date === d && (x.status === "active" || x.status === "paused"));
   const goalProg = goalOn(date);
+  /** everything trained that day, in the order it was logged: "Resort+EZ4" */
+  const didOn = (d: string) => [...new Set(entriesOn(d).filter((e) => e.kind !== "rest").reverse().map((e) => first(e.what)))].join("+");
   const caption = (d: string) => {
     if (goalOn(d) && d > today) return "★ Goal";
-    if (d === today && doneToday) { const e = todayEntries.find((x) => x.kind !== "rest") ?? todayEntries[0]; return `✓ ${e.kind === "rest" ? "Rest" : first(e.what)}`; }
+    if (d === today && doneToday) return `✓ ${didOn(d) || "Rest"}`;
     if (d === today) return todayTitle ? first(todayTitle) : "-";
-    if (d < today) { const e = entriesOn(d).find((x) => x.kind !== "rest"); return e ? `✓ ${first(e.what)}` : kindOf(d) === "rest" ? "Rest" : "-"; }
+    if (d < today) { const did = didOn(d); return did ? `✓ ${did}` : kindOf(d) === "rest" ? "Rest" : "-"; }
     const it = plannedAt(d);
     if (!it) return "-";
     return it.cycle ? first(itemWorkoutIds(it, workouts, log).map(wById)[0]?.name ?? it.title) : first(it.title);

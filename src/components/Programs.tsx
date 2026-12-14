@@ -4,7 +4,7 @@ import { useApp } from "./AppProvider";
 import PhaseBar from "./PhaseBar";
 import { activeProgram, effectivePhases, evaluateCriteria, needsNewWeek, positionLabel, programPosition } from "@/lib/programs";
 import { programHealth, storedWeek, weekPlan } from "@/lib/programWeeks";
-import { activePlan } from "@/lib/rules";
+import { activePlan, todayISO } from "@/lib/rules";
 import { shortDate as fmtDate } from "@/lib/format";
 import { ConfirmButton, SectionCard, Tag } from "./ui";
 import { optProgramGone, optProgramStatus } from "@/lib/optimistic";
@@ -24,7 +24,7 @@ export function useProgramActions() {
         if (r.error) throw r.error;
       }
       const restart = status === "active" && (!p.start_date || p.status !== "paused");
-      const { error } = await sb.from("programs").update({ status, ...(restart ? { start_date: new Date().toISOString().slice(0, 10) } : {}) }).eq("id", p.id);
+      const { error } = await sb.from("programs").update({ status, ...(restart ? { start_date: todayISO() } : {}) }).eq("id", p.id);
       if (error) throw error;
     }, undefined, optProgramStatus(p.id, status));
   const remove = (p: Program) => void run(async () => { const { error } = await sb.from("programs").delete().eq("id", p.id); if (error) throw error; }, undefined, optProgramGone(p.id));

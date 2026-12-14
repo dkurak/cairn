@@ -1,5 +1,7 @@
 import Anthropic from "@anthropic-ai/sdk";
 import { NextResponse } from "next/server";
+import { withUserTz } from "@/lib/requestTz";
+import { parseISO } from "@/lib/format";
 import { createClient } from "@/lib/supabase/server";
 import { addPainArea, creditUpNext, loadAll, setGoals, logEntries, markDone, saveFatigue, saveIntro, savePainCheck, setLibrarySets, setPhase, setTravel, skipUpNext, startNextWeek, clampPain } from "@/lib/actions";
 import { activePlan, checksFor, doneMap, itemWorkoutIds, primaryArea, sortedLog, todayISO, tours, upNext } from "@/lib/rules";
@@ -84,7 +86,7 @@ function systemPrompt(data: AppData) {
   const today = todayISO();
   return `You are the Cairn coach, the assistant inside ${profile.display_name}'s workout log. Casual and practical. Use "-" never em dashes. You are not a doctor.
 Length: logging and quick answers 1-3 short lines. Check-ins, reviews and new programs can run longer (up to ~15 short lines), using **bold** section labels and "- " bullets.
-Today is ${today} (${new Date().toLocaleDateString("en-US", { weekday: "long" })}).
+Today is ${today} (${parseISO(today).toLocaleDateString("en-US", { weekday: "long" })}).
 Cairn covers all training (strength, full body, travel, surf prep, rehab). Working out supports being outside.
 Pain rule: keep pain at 3/10 or less during anything. Scale: ${PAIN_SCALE}.
 Tracked pain areas and recent daily checks (0-10): ${JSON.stringify(pain)}
@@ -408,7 +410,10 @@ const TOOLS: Anthropic.Tool[] = [
 
 type Input = Record<string, unknown>;
 
-export async function POST(req: Request) {
+// run in the user's time zone, so "today" is their local day (see src/lib/requestTz.ts)
+export const POST = (req: Request) => withUserTz(() => handle(req));
+
+async function handle(req: Request) {
   const sb = await createClient();
   const { data: claims } = await sb.auth.getClaims();
   const userId = claims?.claims?.sub;
@@ -489,6 +494,9 @@ export async function POST(req: Request) {
     switch (name) {
       case "log_session": {
         const date = typeof i.date === "string" && /^\d{4}-\d{2}-\d{2}$/.test(i.date) ? i.date : todayISO();
+        // they often log in the app and then tell the coach about it: don't log the same thing twice on one day
+        const { data: same } = await sb.from("log_entries").select("id").eq("user_id", userId!).eq("date", date).ilike("what", String(i.what)).limit(1);
+        if (same?.length) return { ok: false, reason: `${i.what} is already logged for ${date}. Don't log it again - edit that entry in the app if something changed.` };
         await logEntries(sb, data, [{
           what: String(i.what),
           date,

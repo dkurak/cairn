@@ -1,6 +1,23 @@
 import type { AppData, LogEntry, PainArea, PainCheck, Plan, PlanItem, PlanState, Workout } from "./types";
 
+/** The app's home time zone: what the server uses when a request doesn't say (the browser always uses its own clock). */
+export const HOME_TZ = "America/Denver";
+/** Server routes register a per-request getter for the user's time zone here (src/lib/requestTz.ts). */
+export const serverTz: { get?: () => string | undefined } = {};
+/** YYYY-MM-DD for now in an IANA time zone, or undefined if the zone isn't valid. */
+export const dateInTz = (tz: string, at = new Date()) => {
+  try {
+    return new Intl.DateTimeFormat("en-CA", { timeZone: tz, year: "numeric", month: "2-digit", day: "2-digit" }).format(at);
+  } catch {
+    return undefined;
+  }
+};
+/**
+ * Today in the user's local time. In the browser that's the device clock. On the server (Vercel runs in UTC)
+ * it's the user's zone from the request, else HOME_TZ - never UTC, or an evening session lands on tomorrow.
+ */
 export const todayISO = () => {
+  if (typeof window === "undefined") return dateInTz(serverTz.get?.() ?? HOME_TZ) ?? dateInTz(HOME_TZ)!;
   const d = new Date();
   d.setMinutes(d.getMinutes() - d.getTimezoneOffset());
   return d.toISOString().slice(0, 10);
