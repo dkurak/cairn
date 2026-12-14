@@ -345,13 +345,8 @@ export default function DayView({ date }: { date: string }) {
         <div className="stack">
           {afterTourHint && <div className="banner warn"><strong>Check in</strong><span>{afterTourHint}</span></div>}
           <QuickCheck date={date} disabled={isFuture} />
-          {isToday ? (
-            <>
-              <Recap />
-            </>
-          ) : (
-            <SectionCard title="Notes">
-              {dayEntries.some((e) => e.notes) ? (
+          {dayEntries.length > 0 && (
+            <SectionCard title={isToday ? "Logged today" : "Logged"} aside="tap to edit or delete">
                 <RecentList
                   log={dayEntries}
                   limit={20}
@@ -361,9 +356,9 @@ export default function DayView({ date }: { date: string }) {
           workouts={workouts}
                   onDelete={(id) => run(() => deleteEntry(sb, id), "Couldn't delete. Try again.", optEntryGone(id))}
                 />
-              ) : <span className="empty">{isFuture ? "Nothing to note yet." : "No notes for this day. Tap an entry to add one."}</span>}
             </SectionCard>
           )}
+          {isToday && <Recap />}
         </div>
       </div>
     </div>
