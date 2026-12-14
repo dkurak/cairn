@@ -49,7 +49,7 @@ if (!uid) throw new Error(`No Cairn user ${email}`);
 const must = <T,>(r: { data: T | null; error: { message: string } | null }) => { if (r.error) throw new Error(r.error.message); return r.data as T; };
 const log = must(await sb.from("log_entries").select("*").eq("user_id", uid).limit(10000));
 const workouts = must(await sb.from("workouts").select("id, name, owner_id").or(`owner_id.is.null,owner_id.eq.${uid}`));
-const activities = must(await sb.from("activities").select("id, external_id, date, name, seconds, log_entry_id, avg_hr, max_hr, calories, meters, ascent_m").eq("user_id", uid).limit(20000));
+const activities = must(await sb.from("activities").select("id, external_id, date, name, seconds, log_entry_id, avg_hr, max_hr, calories, meters, ascent_m, descent_m, runs, max_speed").eq("user_id", uid).limit(20000));
 
 // 3. match and report: only what's new, unless --all
 const steps = reconcile(acts, { log: log as never, workouts: workouts as never, activities: activities as never, uid });
@@ -58,7 +58,7 @@ const known = new Set(activities.map((a: { external_id: string }) => a.external_
 const fresh = (s: ImportStep) => !known.has(s.act.id); // watch-only ones from an earlier import aren't news either
 const line = (s: ImportStep) => {
   const d = s.act.date ? new Date(s.act.date + "T12:00:00").toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" }) : "?";
-  const sum = watchSummary({ seconds: s.act.seconds, avg_hr: s.act.avgHr, max_hr: s.act.maxHr, calories: s.act.calories, meters: s.act.meters, ascent_m: s.act.ascentM });
+  const sum = watchSummary({ seconds: s.act.seconds, avg_hr: s.act.avgHr, max_hr: s.act.maxHr, calories: s.act.calories, meters: s.act.meters, ascent_m: s.act.ascentM, descent_m: s.act.descentM, runs: s.act.runs, max_speed: s.act.maxSpeed, sport: s.act.sport, sub_sport: s.act.subSport, name: s.act.profile ?? "" });
   return `  ${d.padEnd(12)} ${s.label.padEnd(26)} ${sum}`;
 };
 const section = (title: string, list: ImportStep[]) => { if (list.length) { console.log(`\n${title} (${list.length})`); for (const s of list) console.log(line(s)); } };
@@ -69,7 +69,12 @@ section("Logged already - will get the watch's time / HR / calories", by("link")
 section("Watch only - gym sessions with nothing logged that day (History still counts them)", by("watch-only").filter(show));
 const already = by("already").length + by("watch-only").filter((s) => !fresh(s)).length;
 console.log(`\nAlready in Cairn from earlier imports: ${already} (skipped)${flag("--all") ? "" : " - add --all to list them"}`);
-const todo = steps.filter((s) => s.status !== "already" && fresh(s) || s.status === "new" || s.status === "link");
+// imported before the app kept ski runs / top speed: a re-run fills them in
+type Row = { external_id: string; runs: number | null; max_speed: number | null; descent_m: number | null };
+const prior = new Map((activities as Row[]).map((a) => [a.external_id, a]));
+const filled = steps.filter((s) => { const p = prior.get(s.act.id); return !!p && ((s.act.runs != null && p.runs == null) || (s.act.maxSpeed != null && p.max_speed == null) || (s.act.descentM != null && p.descent_m == null)); });
+section("Imported before - will get ski runs / descent / top speed", filled);
+const todo = [...steps.filter((s) => s.status !== "already" && fresh(s) || s.status === "new" || s.status === "link"), ...filled];
 if (!todo.length) { console.log("Nothing new. You're up to date."); process.exit(0); }
 if (!apply) { console.log(`\nDry run - nothing saved. Run again with --apply to save these ${todo.length}.`); process.exit(0); }
 
