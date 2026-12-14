@@ -4,7 +4,7 @@ import { withUserTz } from "@/lib/requestTz";
 import { parseISO } from "@/lib/format";
 import { createClient } from "@/lib/supabase/server";
 import { addPainArea, creditUpNext, loadAll, setGoals, logEntries, markDone, saveFatigue, saveIntro, savePainCheck, setLibrarySets, setPhase, setTravel, skipUpNext, startNextWeek, clampPain } from "@/lib/actions";
-import { activePlan, checksFor, doneMap, itemWorkoutIds, primaryArea, sortedLog, todayISO, tours, upNext } from "@/lib/rules";
+import { activePlan, checksFor, doneMap, inPlanWindow, itemWorkoutIds, primaryArea, sortedLog, todayISO, tours, upNext } from "@/lib/rules";
 import type { PlanProposal, ProgramProposal, ProgramWeeksProposal, Proposal, WorkoutProposal } from "@/lib/proposals";
 import { nudgeLine, programAhead, programHealth, programNudge, storedWeek } from "@/lib/programWeeks";
 import { digest, digestLine } from "@/lib/review";
@@ -507,7 +507,7 @@ async function handle(req: Request) {
         }]);
         let advanced = false;
         const n = upNext(data);
-        if (i.completes_up_next && n.type === "item") {
+        if (i.completes_up_next && n.type === "item" && inPlanWindow(data, date)) {
           await markDone(sb, data.state, n.item.key, date);
           advanced = true;
         } else advanced = !!(await creditUpNext(sb, data, [String(i.what)], date)); // it was what's up next anyway

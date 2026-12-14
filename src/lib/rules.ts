@@ -206,6 +206,27 @@ export function planWindow(plan: Pick<Plan, "kind" | "program_id" | "program_wee
   return { from: plan.kind === "home" ? mondayOf(saved) : addDays(saved, -6), end: null };
 }
 
+/** The local day a plan was saved on (its updated_at in the user's time zone, else the device's), not the UTC day. */
+export function planSavedDate(plan: Pick<Plan, "updated_at">): string | undefined {
+  if (!plan.updated_at) return undefined;
+  const at = new Date(plan.updated_at);
+  if (isNaN(+at)) return plan.updated_at.slice(0, 10);
+  return dateInTz(userTz.get?.() || deviceTz(), at) ?? dateInTz(deviceTz(), at) ?? plan.updated_at.slice(0, 10);
+}
+
+/**
+ * Can a session on `date` count toward the active plan at all? Used when a session is logged (log sheet, coach) so
+ * a session from outside a program week never ticks that week's items - e.g. on Monday, before the new week is
+ * adopted, last week's leftovers stay put. A plan with no saved date takes anything.
+ */
+export function inPlanWindow(data: Pick<AppData, "plans" | "state"> & { programs?: { id: string; start_date?: string | null }[] }, date: string): boolean {
+  const plan = activePlan(data);
+  const since = plan && planSavedDate(plan);
+  if (!plan || !since) return true;
+  const win = planWindow(plan, since, data.programs);
+  return date >= win.from && (!win.end || date <= win.end);
+}
+
 /**
  * Can a session on `date` be this plan item? A plan is often written partway through the week it covers (the coach
  * lists the days already done too), so an item labelled with a weekday ("Sat") takes a session from that weekday
@@ -233,7 +254,7 @@ export function dayFits(it: PlanItem, date: string, saved: string, win: PlanWind
  */
 export function planCatchUp(data: Pick<AppData, "plans" | "state" | "log" | "workouts"> & { programs?: { id: string; start_date?: string | null }[] }, today: string): Record<string, string | null> | null {
   const plan = activePlan(data);
-  const since = plan?.updated_at?.slice(0, 10);
+  const since = plan ? planSavedDate(plan) : undefined;
   if (!plan?.items.length || !since) return null;
   const win = planWindow(plan, since, data.programs);
   const done: Record<string, string> = { ...doneMap(data.state) };

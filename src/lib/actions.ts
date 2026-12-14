@@ -1,7 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { AppData, EntryKind, Feel, Intro, Workout, LogEntry, Phase, PlanItem, PlanState, Program, ProgramWeekVersion, TravelInfo } from "./types";
 import { FEELS, INTRO_FIELDS } from "./types";
-import { RESORT, activePlan, addDays, doneMap, matchAhead, nextInCycle, planOf, primaryArea, todayISO, upNext } from "./rules";
+import { RESORT, activePlan, addDays, doneMap, inPlanWindow, matchAhead, nextInCycle, planOf, primaryArea, todayISO, upNext } from "./rules";
 import { programPosition } from "./programs";
 import { storedWeek } from "./programWeeks";
 
@@ -252,7 +252,7 @@ export function unmarkDone(sb: SupabaseClient, s: PlanState, key: string) {
 export async function creditUpNext(sb: SupabaseClient, data: AppData, whats: string[], date: string) {
   if (upNext(data).type !== "item") return null;
   const plan = activePlan(data);
-  if (!plan) return null;
+  if (!plan || !inPlanWindow(data, date)) return null; // a session from another week never ticks this plan
   const done = doneMap(data.state);
   const m = matchAhead(plan.items, done, whats, data.workouts, data.log);
   if (!m) return null;
