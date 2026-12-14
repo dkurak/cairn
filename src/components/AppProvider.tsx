@@ -5,7 +5,7 @@ import { createClient } from "@/lib/supabase/client";
 import { adoptDraftWeek, canResumeTravel, creditUpNext, loadAll, logEntries, markDone, patchState, saveWeekDrafts, setTravel, writeLivePlan, writeRow } from "@/lib/actions";
 import { programPosition } from "@/lib/programs";
 import { weekToStart } from "@/lib/programWeeks";
-import { RESORT, deviceTz, planCatchUp, todayISO, userTz } from "@/lib/rules";
+import { RESORT, deviceTz, inPlanWindow, planCatchUp, todayISO, userTz } from "@/lib/rules";
 import { workoutSaveTarget, type PlanProposal, type Proposal, type WorkoutProposal } from "@/lib/proposals";
 import type { AppData, PlanItem, TravelInfo } from "@/lib/types";
 import LogSheet, { type SheetSpec } from "./LogSheet";
@@ -231,8 +231,10 @@ export default function AppProvider({ initial, children }: { initial: AppData; c
             const ok = await run(async () => {
               await logEntries(sb, data, v.whats.map((what) => ({ what, date: v.date, pain_during: v.pain, feel: v.feel, notes: v.notes, vert_ft: what === "Tour" ? v.vert : null })));
               // logged from Up next: that item is done. Logged any other way: it still counts if it's what's up next
-              if (sheet.itemKey) await markDone(sb, data.state, sheet.itemKey, v.date);
-              else await creditUpNext(sb, data, v.whats, v.date ?? today);
+              // either way, only a session from the plan's own week counts (inPlanWindow)
+              const day = v.date ?? today;
+              if (sheet.itemKey && inPlanWindow(data, day)) await markDone(sb, data.state, sheet.itemKey, day);
+              else if (!sheet.itemKey) await creditUpNext(sb, data, v.whats, day);
             }, "Couldn't save. Check your connection and tap Save again.");
             if (ok) setSheet(null);
             return ok;
