@@ -1,10 +1,11 @@
 import type { AppData, LogEntry, PainArea, PainCheck, Plan, PlanItem, PlanState, Workout } from "./types";
 
-/** The app's home time zone: what the server uses when a request doesn't say (the browser always uses its own clock). */
-export const HOME_TZ = "America/Denver";
-/** Server routes register a per-request getter for the user's time zone here (src/lib/requestTz.ts). */
-export const serverTz: { get?: () => string | undefined } = {};
-/** YYYY-MM-DD for now in an IANA time zone, or undefined if the zone isn't valid. */
+/**
+ * The user's time zone, if one is set: the Profile's time zone (migration 0018), and on the server the browser's
+ * zone from the "tz" cookie when the profile has none. AppProvider wires it in the browser, src/lib/requestTz.ts on the server.
+ */
+export const userTz: { get?: () => string | null | undefined } = {};
+/** YYYY-MM-DD for a moment in an IANA time zone, or undefined if the zone isn't valid. */
 export const dateInTz = (tz: string, at = new Date()) => {
   try {
     return new Intl.DateTimeFormat("en-CA", { timeZone: tz, year: "numeric", month: "2-digit", day: "2-digit" }).format(at);
@@ -12,12 +13,16 @@ export const dateInTz = (tz: string, at = new Date()) => {
     return undefined;
   }
 };
+/** The device's own IANA time zone (browser or server). */
+export const deviceTz = () => Intl.DateTimeFormat().resolvedOptions().timeZone;
 /**
- * Today in the user's local time. In the browser that's the device clock. On the server (Vercel runs in UTC)
- * it's the user's zone from the request, else HOME_TZ - never UTC, or an evening session lands on tomorrow.
+ * Today in the user's local time: their Profile time zone, else the device's. On the server (Vercel runs in UTC)
+ * the device is the browser that sent the request, so an evening session doesn't land on tomorrow.
  */
 export const todayISO = () => {
-  if (typeof window === "undefined") return dateInTz(serverTz.get?.() ?? HOME_TZ) ?? dateInTz(HOME_TZ)!;
+  const tz = userTz.get?.();
+  const set = tz ? dateInTz(tz) : undefined;
+  if (set) return set;
   const d = new Date();
   d.setMinutes(d.getMinutes() - d.getTimezoneOffset());
   return d.toISOString().slice(0, 10);

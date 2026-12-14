@@ -50,6 +50,9 @@ export async function loadAll(sb: SupabaseClient, userId: string): Promise<AppDa
   // the intro interview, the coach note and workout sets need migration 0015
   const people = await sb.from("profiles").select("onboarded_at, intro, coach_note, library").eq("id", userId).single();
   if (!people.error && people.data) Object.assign(profile.data as object, people.data);
+  // the Profile's time zone needs migration 0018
+  const zone = await sb.from("profiles").select("time_zone").eq("id", userId).single();
+  if (!zone.error && zone.data) Object.assign(profile.data as object, zone.data);
   const sets = await sb.from("workouts").select("id, collection");
   if (!sets.error && workoutRows) {
     const setOf = new Map((sets.data ?? []).map((r: { id: string; collection: string | null }) => [r.id, r.collection]));

@@ -5,7 +5,7 @@ import { createClient } from "@/lib/supabase/client";
 import { adoptDraftWeek, canResumeTravel, creditUpNext, loadAll, logEntries, markDone, patchState, saveWeekDrafts, setTravel, writeLivePlan, writeRow } from "@/lib/actions";
 import { programPosition } from "@/lib/programs";
 import { weekToStart } from "@/lib/programWeeks";
-import { RESORT, planCatchUp, todayISO } from "@/lib/rules";
+import { RESORT, deviceTz, planCatchUp, todayISO, userTz } from "@/lib/rules";
 import { workoutSaveTarget, type PlanProposal, type Proposal, type WorkoutProposal } from "@/lib/proposals";
 import type { AppData, PlanItem, TravelInfo } from "@/lib/types";
 import LogSheet, { type SheetSpec } from "./LogSheet";
@@ -60,10 +60,12 @@ export default function AppProvider({ initial, children }: { initial: AppData; c
   const [coachOpen, setCoachOpen] = useState(false);
   const [page, setPage] = useState<PageMeta>({});
   const uid = initial.state.user_id;
+  // "today" follows the Profile's time zone when one is set, else this device's (browser only: the server sets its own per request)
+  if (typeof window !== "undefined") userTz.get = () => data.profile.time_zone;
   const today = todayISO();
-  // tell the server our time zone, so the coach logs and reads "today" as our local day (src/lib/requestTz.ts)
+  // tell the server this device's time zone, for when the Profile has none (src/lib/requestTz.ts)
   useEffect(() => {
-    const tz = Intl.DateTimeFormat().resolvedOptions().timeZone;
+    const tz = deviceTz();
     if (tz) document.cookie = `tz=${encodeURIComponent(tz)}; path=/; max-age=31536000; samesite=lax`;
   }, []);
 
