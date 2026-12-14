@@ -164,6 +164,8 @@ export type Profile = {
   onboarded_at?: string | null; intro?: Intro; coach_note?: string;
   /** shared workout sets they use (null/undefined = every set) */
   library?: string[] | null;
+  /** migration 0018: IANA time zone; null/undefined = the device's own */
+  time_zone?: string | null;
 };
 /** What the coach's intro interview learned (all short, in their words). */
 export type Intro = Partial<Record<(typeof INTRO_FIELDS)[number], string>>;

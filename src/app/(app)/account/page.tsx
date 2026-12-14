@@ -7,6 +7,7 @@ import { ConfirmButton, PageHeader, SectionCard } from "@/components/ui";
 import { setGoals } from "@/lib/actions";
 import { shortDate } from "@/lib/format";
 import { ageOn, heightLabel, latestWeight, toTarget } from "@/lib/profile";
+import { deviceTz } from "@/lib/rules";
 
 const MISSING = "Saving these needs a database update (migration 0013) first.";
 
@@ -25,6 +26,11 @@ export default function Account() {
   const [interests, setInterests] = useState(p.interests ?? "");
   const [goals, setGoalsText] = useState(p.goals ?? "");
   const [saved, setSaved] = useState("");
+  // time zone: "" = use this device's
+  const [zone, setZone] = useState(p.time_zone ?? "");
+  const [device, setDevice] = useState("");
+  useEffect(() => setDevice(deviceTz()), []); // the browser's, not the server's
+  const zones = useMemo(() => { try { return Intl.supportedValuesOf("timeZone"); } catch { return []; } }, []);
   const age = ageOn(birth || null, today);
 
   async function saveAbout(e: React.FormEvent) {
@@ -35,6 +41,10 @@ export default function Account() {
       const { error } = await sb.from("profiles").update({ display_name: name.trim() || p.display_name, birth_date: birth || null, height_in: height, interests: interests.trim() }).eq("id", uid);
       if (error) throw new Error(/birth_date|height_in|interests/.test(error.message) ? MISSING : error.message);
       if (goals.trim() !== (p.goals ?? "").trim()) await setGoals(sb, uid, goals);
+      if ((zone || null) !== (p.time_zone ?? null)) {
+        const { error: zErr } = await sb.from("profiles").update({ time_zone: zone || null }).eq("id", uid);
+        if (zErr) throw new Error(/time_zone/.test(zErr.message) ? "Saving the time zone needs a database update (migration 0018) first." : zErr.message);
+      }
     }, "Couldn't save that. Try again.");
     if (ok) setSaved("Saved.");
   }
@@ -97,6 +107,12 @@ export default function Account() {
         </div>
         <label htmlFor="int">What you like to do</label>
         <textarea id="int" className="textinput" rows={2} value={interests} onChange={(e) => setInterests(e.target.value)} placeholder="Backcountry skiing, surfing, running, strength..." />
+        <label htmlFor="tz">Time zone</label>
+        <select id="tz" className="textinput" value={zone} onChange={(e) => setZone(e.target.value)}>
+          <option value="">This device{device ? ` (${device.replace(/_/g, " ")})` : ""}</option>
+          {(zones.includes(zone) || !zone ? zones : [zone, ...zones]).map((z) => <option key={z} value={z}>{z.replace(/_/g, " ")}</option>)}
+        </select>
+        <span className="note">Sets when your day starts and ends, for the log, the plan and the coach.</span>
         <label htmlFor="gl">Goals</label>
         <textarea id="gl" className="textinput" rows={3} value={goals} onChange={(e) => setGoalsText(e.target.value)} placeholder="What you're training for, how many days a week, anything to work around" />
         <div className="row">
