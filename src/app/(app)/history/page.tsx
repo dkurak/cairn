@@ -2,6 +2,7 @@
 import { useMemo, useState } from "react";
 import { useApp } from "@/components/AppProvider";
 import RecentList from "@/components/RecentList";
+import { ActivityStats } from "@/components/ActivityStats";
 import { StatTile, StackedBars, TypeHeatmap, TypeLegend } from "@/components/charts/Charts";
 import Flares, { FatigueStrip } from "@/components/Flares";
 import Link from "next/link";
@@ -158,6 +159,8 @@ export default function History() {
           ) : <span className="empty">Nothing logged in this range.</span>}
         </SectionCard>
       </div>
+
+      <ActivityStats sess={st.sess} activities={data.activities} groups={["tour", "resort"]} period={periodLabel} />
 
       <SectionCard title="Activity calendar">
         <TypeHeatmap win={st.win} perDay={st.perDayGroups} names={dayNames} today={today} />

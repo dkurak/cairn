@@ -228,3 +228,67 @@ export function areaSeries(area: PainArea, checks: PainCheck[], win: Window) {
   const pts = checks.filter((c) => c.area_id === area.id && c.date >= win.start && c.date <= win.end).sort((a, b) => (a.date < b.date ? -1 : 1));
   return pts;
 }
+
+// ---------- per-activity stats (History > ski sections). One totals shape for every activity type; each type picks
+// the tiles that mean something for it (TILE_SETS), so more types can get a card later by adding a tile set. ----------
+export type ActivityTotals = {
+  group: GroupKey; sessions: number; withWatch: number;
+  upFt: number; downFt: number; runs: number; runDays: number; miles: number; minutes: number; timedSessions: number;
+  topMph: number | null; biggestUpFt: number; biggestDownFt: number; mostRuns: number;
+};
+const M_TO_FT = 3.28084, MS_TO_MPH = 2.23694;
+
+/** Totals for one activity type over the sessions given (already cut to the window), using the watch activity linked to each entry. */
+export function activityTotals(group: GroupKey, sess: Sess[], activities: AppData["activities"]): ActivityTotals {
+  const byEntry = new Map((activities ?? []).filter((a) => a.log_entry_id).map((a) => [a.log_entry_id as string, a]));
+  const t: ActivityTotals = { group, sessions: 0, withWatch: 0, upFt: 0, downFt: 0, runs: 0, runDays: 0, miles: 0, minutes: 0, timedSessions: 0, topMph: null, biggestUpFt: 0, biggestDownFt: 0, mostRuns: 0 };
+  for (const x of sess) {
+    if (x.group !== group) continue;
+    t.sessions++;
+    const a = x.entry ? byEntry.get(x.entry.id) : undefined;
+    if (a) t.withWatch++;
+    const up = x.entry?.vert_ft ?? (a?.ascent_m ? Math.round(a.ascent_m * M_TO_FT) : 0);
+    const down = a?.descent_m ? Math.round(a.descent_m * M_TO_FT) : 0;
+    const miles = a?.meters ? a.meters / 1609.34 : x.miles;
+    const mins = a?.seconds ? a.seconds / 60 : minsIn(x.entry?.notes ?? "");
+    t.upFt += up; t.downFt += down; t.miles += miles;
+    if (mins) { t.minutes += mins; t.timedSessions++; }
+    t.biggestUpFt = Math.max(t.biggestUpFt, up); t.biggestDownFt = Math.max(t.biggestDownFt, down);
+    if (a?.runs != null) { t.runs += a.runs; t.runDays++; t.mostRuns = Math.max(t.mostRuns, a.runs); }
+    if (a?.max_speed) t.topMph = Math.max(t.topMph ?? 0, Math.round(a.max_speed * MS_TO_MPH));
+  }
+  return t;
+}
+
+export type StatCell = { label: string; value: string; sub?: string };
+const n0 = (v: number) => Math.round(v).toLocaleString("en-US");
+const hrs = (mins: number) => (mins >= 90 ? `${(mins / 60).toFixed(1)} h` : `${Math.round(mins)} min`);
+const avg = (total: number, n: number) => (n ? total / n : 0);
+
+/** The tiles each activity type shows. Missing data (no watch file yet) shows "-" rather than a misleading 0. */
+export const TILE_SETS: Partial<Record<GroupKey, { unit: string; cells: (t: ActivityTotals) => StatCell[] }>> = {
+  tour: {
+    unit: "tour",
+    cells: (t) => [
+      { label: "Tours", value: String(t.sessions) },
+      { label: "Vert up", value: `${n0(t.upFt)} ft`, sub: t.sessions ? `avg ${n0(avg(t.upFt, t.sessions))} ft` : undefined },
+      { label: "Biggest day", value: t.biggestUpFt ? `${n0(t.biggestUpFt)} ft` : "-" },
+      { label: "Distance", value: t.miles ? `${t.miles.toFixed(1)} mi` : "-", sub: t.miles ? `avg ${avg(t.miles, t.sessions).toFixed(1)} mi` : undefined },
+      { label: "Time", value: t.minutes ? hrs(t.minutes) : "-", sub: t.timedSessions ? `avg ${hrs(avg(t.minutes, t.timedSessions))}` : undefined },
+      { label: "Vert down", value: t.downFt ? `${n0(t.downFt)} ft` : "-", sub: t.withWatch ? `from ${t.withWatch} watch file${t.withWatch === 1 ? "" : "s"}` : undefined },
+      { label: "Top speed", value: t.topMph ? `${t.topMph} mph` : "-" },
+    ],
+  },
+  resort: {
+    unit: "day",
+    cells: (t) => [
+      { label: "Days", value: String(t.sessions) },
+      { label: "Vert down", value: t.downFt ? `${n0(t.downFt)} ft` : "-", sub: t.withWatch ? `avg ${n0(avg(t.downFt, t.withWatch))} ft a day` : undefined },
+      { label: "Runs", value: t.runDays ? n0(t.runs) : "-", sub: t.runDays ? `avg ${avg(t.runs, t.runDays).toFixed(1)} a day · most ${t.mostRuns}` : undefined },
+      { label: "Biggest day", value: t.biggestDownFt ? `${n0(t.biggestDownFt)} ft` : "-" },
+      { label: "Distance", value: t.miles ? `${t.miles.toFixed(1)} mi` : "-", sub: t.miles ? `avg ${avg(t.miles, t.sessions).toFixed(1)} mi` : undefined },
+      { label: "Time", value: t.minutes ? hrs(t.minutes) : "-", sub: t.timedSessions ? `avg ${hrs(avg(t.minutes, t.timedSessions))}` : undefined },
+      { label: "Top speed", value: t.topMph ? `${t.topMph} mph` : "-" },
+    ],
+  },
+};

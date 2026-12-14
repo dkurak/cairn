@@ -34,7 +34,11 @@ export function watchNotes(a: WatchActivity, what: string) {
     if (a.descentM) bits.push(`${ft(a.descentM).toLocaleString("en-US")} ft down`);
     if (a.maxSpeed) bits.push(`top ${mph(a.maxSpeed)} mph`);
   }
-  else if (a.ascentM && a.ascentM > 15) bits.push(`${ft(a.ascentM).toLocaleString("en-US")} ft up`);
+  else if (a.ascentM && a.ascentM > 15) {
+    bits.push(`${ft(a.ascentM).toLocaleString("en-US")} ft up`);
+    if (what === "Tour" && a.descentM && a.descentM > 15) bits.push(`${ft(a.descentM).toLocaleString("en-US")} ft down`);
+    if (what === "Tour" && a.maxSpeed) bits.push(`top ${mph(a.maxSpeed)} mph`);
+  }
   if (a.avgHr) bits.push(`avg HR ${a.avgHr}`);
   return bits.join(" · ");
 }
@@ -104,7 +108,14 @@ export function watchSummary(a: Pick<Activity, "seconds" | "avg_hr" | "max_hr" |
     if (a.runs) bits.push(`${a.runs} run${a.runs === 1 ? "" : "s"}`);
     if (a.descent_m && a.descent_m > 15) bits.push(`${ft(a.descent_m).toLocaleString("en-US")} ft down`);
     if (a.max_speed) bits.push(`top ${mph(a.max_speed)} mph`);
-  } else if (a.ascent_m && a.ascent_m > 15) bits.push(`${ft(a.ascent_m).toLocaleString("en-US")} ft up`);
+  } else {
+    if (a.ascent_m && a.ascent_m > 15) bits.push(`${ft(a.ascent_m).toLocaleString("en-US")} ft up`);
+    // a backcountry tour: the climb first, then the ski down
+    if (a.sport === 13 || /ski/i.test(a.name ?? "")) {
+      if (a.descent_m && a.descent_m > 15) bits.push(`${ft(a.descent_m).toLocaleString("en-US")} ft down`);
+      if (a.max_speed) bits.push(`top ${mph(a.max_speed)} mph`);
+    }
+  }
   if (a.avg_hr) bits.push(`avg HR ${a.avg_hr}${a.max_hr ? ` (max ${a.max_hr})` : ""}`);
   if (a.calories) bits.push(`${a.calories} kcal`);
   return bits.join(" · ");
