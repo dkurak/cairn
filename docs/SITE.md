@@ -82,7 +82,7 @@ Same layout for past, today and future; only the contents change. Future days gr
 | AI recap with next steps | `Recap.tsx` -> `/api/recap` | today |
 | Meet your coach (Start the intro) - in place of "No plan yet" | `DayView` | today, someone new with no plan until the intro is done (`needsIntro`) |
 | Log something else: four icon tiles - Tour, Resort, Workout, Rest (`LogShortcuts`, icons from `ActivityIcon`) inside the Up next / Done card | `DayView` | today |
-| Notes (that day's entries, editable) | `RecentList.tsx` | other days |
+| Logged / Logged today (that day's entries; tap to edit or delete) | `RecentList.tsx` | any day with entries (today: above the Recap) |
 
 ### Plan `/plan`
 What you're working toward, this week, and the two switches. Everything you've done lives in History.
@@ -248,3 +248,4 @@ Still open:
 - 2026-12-08: Plan page: the week card is "This week" (aside "Program wk 3 · 1 of 7 done") instead of the old prototype counter ("Week 1", `state.week`), and the Programs card's phase bar is no longer a set of links (tapping a phase jumped to another page); "See the whole program" is the way in. Today's "Week N done" is "This week's plan done".
 - 2026-12-10: Plan catch-up is scoped to the plan's week (`planWindow` in `lib/rules.ts`): a program week only takes sessions from its own Monday-Sunday, a home plan from the Monday of the week it was saved, a travel plan still the week before the save. Before, last week's sessions ticked this week's items on the same weekdays, so midweek the plan read as done and offered next week. Marks already left that way on a program week are cleared and the week caught up again. Tests in `npm run test:travel`.
 - 2026-12-14: Dates on the server follow the user's time zone: the browser keeps its zone in a `tz` cookie and `/api/chat` and `/api/recap` run inside `withUserTz` (`lib/requestTz.ts`), so `todayISO()` there is the local day (fallback `HOME_TZ` America/Denver, never UTC). Before, something logged through the coach in the evening landed on tomorrow. The coach's `log_session` won't log the same thing twice on one day. Day strip tiles list every session of the day ("Resort+EZ4").
+- 2026-12-14: Today and day pages: the "Notes" card is now "Logged" / "Logged today", shown whenever the day has entries (today too, above the Recap), so any session can be edited or deleted from its own day. Before, delete was only reachable from History > Recent log.
