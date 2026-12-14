@@ -1,5 +1,7 @@
 import Anthropic from "@anthropic-ai/sdk";
 import { NextResponse } from "next/server";
+import { withUserTz } from "@/lib/requestTz";
+import { parseISO } from "@/lib/format";
 import { createClient } from "@/lib/supabase/server";
 import { loadAll } from "@/lib/actions";
 import { activePlan, checksFor, primaryArea, todayISO, upNext } from "@/lib/rules";
@@ -26,7 +28,10 @@ const SCHEMA = {
   additionalProperties: false,
 };
 
-export async function GET() {
+// run in the user's time zone, so "today" is their local day (see src/lib/requestTz.ts)
+export const GET = () => withUserTz(() => handle());
+
+async function handle() {
   const sb = await createClient();
   const { data: claims } = await sb.auth.getClaims();
   const userId = claims?.claims?.sub;
@@ -40,7 +45,7 @@ export async function GET() {
   const primary = primaryArea(data.areas);
   const doneToday = data.log.some((e) => e.date === today);
   const context = [
-    `Today is ${today} (${new Date().toLocaleDateString("en-US", { weekday: "long" })}). ${doneToday ? "They already trained today." : "Nothing logged today yet."}`,
+    `Today is ${today} (${parseISO(today).toLocaleDateString("en-US", { weekday: "long" })}). ${doneToday ? "They already trained today." : "Nothing logged today yet."}`,
     profileLine(data.profile, data.weights, today),
     needsIntro(data.profile) ? "They're new and haven't had the intro chat with the coach yet (the Today card says \"Meet your coach\"). Welcome them; the first next step is starting that chat." : "",
     `Goals: ${data.profile.goals || "not set"}`,

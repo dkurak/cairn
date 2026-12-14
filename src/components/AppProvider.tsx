@@ -61,6 +61,11 @@ export default function AppProvider({ initial, children }: { initial: AppData; c
   const [page, setPage] = useState<PageMeta>({});
   const uid = initial.state.user_id;
   const today = todayISO();
+  // tell the server our time zone, so the coach logs and reads "today" as our local day (src/lib/requestTz.ts)
+  useEffect(() => {
+    const tz = Intl.DateTimeFormat().resolvedOptions().timeZone;
+    if (tz) document.cookie = `tz=${encodeURIComponent(tz)}; path=/; max-age=31536000; samesite=lax`;
+  }, []);
 
   const run = useCallback(async (fn: () => Promise<unknown>, fail = "Couldn't save that. Try again.", optimistic?: (d: AppData) => AppData) => {
     setStatus("");

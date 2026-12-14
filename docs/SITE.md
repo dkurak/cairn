@@ -67,7 +67,7 @@ Same layout for past, today and future; only the contents change. Future days gr
 | Tile | Component | Shown |
 |---|---|---|
 | Header: ‹ day ›, Back to today, Ask coach | `DayView` | always |
-| Day strip (7 tiles centred on the selected day; rest = dashed grey, tour = accent, selected = filled) | `DayView` | always |
+| Day strip (7 tiles centred on the selected day; rest = dashed grey, tour = accent, selected = filled; a day with several sessions lists them all, "✓ Resort+EZ4") | `DayView` | always |
 | Up next (calm-down / plan item / no plan / week done) | `DayView` | today |
 | Done card (what was logged, rundown) | `DayView` | past days |
 | Planned card (disabled Done / Skip, rundown) | `DayView` | future days |
@@ -247,3 +247,4 @@ Still open:
 - 2026-12-07: History top strip: week and month columns are shaded by days with a workout (out of 7 / the month's days) instead of dots.
 - 2026-12-08: Plan page: the week card is "This week" (aside "Program wk 3 · 1 of 7 done") instead of the old prototype counter ("Week 1", `state.week`), and the Programs card's phase bar is no longer a set of links (tapping a phase jumped to another page); "See the whole program" is the way in. Today's "Week N done" is "This week's plan done".
 - 2026-12-10: Plan catch-up is scoped to the plan's week (`planWindow` in `lib/rules.ts`): a program week only takes sessions from its own Monday-Sunday, a home plan from the Monday of the week it was saved, a travel plan still the week before the save. Before, last week's sessions ticked this week's items on the same weekdays, so midweek the plan read as done and offered next week. Marks already left that way on a program week are cleared and the week caught up again. Tests in `npm run test:travel`.
+- 2026-12-14: Dates on the server follow the user's time zone: the browser keeps its zone in a `tz` cookie and `/api/chat` and `/api/recap` run inside `withUserTz` (`lib/requestTz.ts`), so `todayISO()` there is the local day (fallback `HOME_TZ` America/Denver, never UTC). Before, something logged through the coach in the evening landed on tomorrow. The coach's `log_session` won't log the same thing twice on one day. Day strip tiles list every session of the day ("Resort+EZ4").
