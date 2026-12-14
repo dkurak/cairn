@@ -39,7 +39,7 @@ test("resort ski: runs, descent and top speed", () => {
     "58 min · 11.3 mi · 3 runs · 6,398 ft down · top 43 mph · avg HR 90 (max 123) · 221 kcal");
   // imported before runs were kept: still shows descent, not the lift vert
   assert.equal(watchSummary({ seconds: 3480, avg_hr: null, max_hr: null, calories: null, meters: null, ascent_m: 1987, descent_m: 1950, sport: 13, sub_sport: 38, name: "Ski" }), "58 min · 6,398 ft down");
-  assert.equal(watchSummary({ seconds: 3480, avg_hr: null, max_hr: null, calories: null, meters: null, ascent_m: 457, descent_m: 450, sport: 13, sub_sport: 37, name: "Backcountry Ski" }), "58 min · 1,499 ft up");
+  assert.equal(watchSummary({ seconds: 3480, avg_hr: null, max_hr: null, calories: null, meters: null, ascent_m: 457, descent_m: 450, sport: 13, sub_sport: 37, name: "Backcountry Ski" }), "58 min · 1,499 ft up · 1,476 ft down");
 });
 
 // Dave's week: TRV2 done on the watch but never logged; Sun-Tue logged by hand; Wed a gym session nobody logged
