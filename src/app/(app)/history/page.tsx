@@ -6,6 +6,7 @@ import { ActivityStats } from "@/components/ActivityStats";
 import { StatTile, StackedBars, TypeHeatmap, TypeLegend } from "@/components/charts/Charts";
 import Flares, { FatigueStrip } from "@/components/Flares";
 import { TourVert, TrendTiles } from "@/components/Trends";
+import { KpiVisuals } from "@/components/KpiVisuals";
 import Link from "next/link";
 import { addDays } from "@/lib/rules";
 import { allSessions, areaSeries, computeStats, GROUPS, groupInfo, RANGES, weekStart, type RangeKey, type Sess } from "@/lib/stats";
@@ -126,11 +127,12 @@ export default function History() {
         />
       </div>
 
-      {st.sess.length > 0 && (
-        <SectionCard title="Trends" aside={`per ${st.bucket} · lately = 2nd half of the range`}>
-          <TrendTiles series={st.series} bucket={st.bucket} />
-        </SectionCard>
-      )}
+
+      <KpiVisuals
+        activeDays={activeDays} totalDays={st.totalDays}
+        perWeek={st.sess.length / st.win.spanWeeks} activePerWeek={activeDays / st.win.spanWeeks}
+        groupRows={st.groupRows} pains={st.painSessions.map((x) => x.p)}
+      />
 
       <div className="grid2">
         <SectionCard title={`Sessions per ${st.bucket}`} aside="by activity">
@@ -169,6 +171,12 @@ export default function History() {
       </div>
 
       <ActivityStats sess={st.sess} activities={data.activities} groups={["tour", "resort"]} period={periodLabel} />
+
+      {st.sess.length > 0 && (
+        <SectionCard title="Trends" aside={`per ${st.bucket} · lately = 2nd half of the range`}>
+          <TrendTiles series={st.series} bucket={st.bucket} />
+        </SectionCard>
+      )}
 
       <SectionCard title="Activity calendar">
         <TypeHeatmap win={st.win} perDay={st.perDayGroups} names={dayNames} today={today} />
