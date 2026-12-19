@@ -65,12 +65,16 @@ export function groupOf(e: Pick<LogEntry, "kind" | "what" | "workout_id">, worko
   if (e.workout_id && workouts.some((w) => w.id === e.workout_id)) return "gym";
   const w = e.what.toLowerCase();
   if (workouts.some((x) => x.name.toLowerCase() === w)) return "gym";
+  if (/backcountry|splitboard/.test(w)) return "tour";
   if (/\bski/.test(w) || /resort/.test(w)) return "resort";
+  if (/recover|mobility|stretch/.test(w)) return "gym"; // "Touring - Recovery" is exercises, not a tour
+  if (/\btour|\bskin/.test(w)) return "tour";
   if (/bike|cycl|mtb/.test(w)) return "bike";
-  if (/run|jog/.test(w)) return "run";
+  if (/\brun|jog/.test(w)) return "run";
   if (/hike|walk/.test(w)) return "hike";
   if (/swim/.test(w)) return "swim";
-  if (/strength|gym|lift|rings|yoga|mobility|core/.test(w)) return "gym";
+  // gym covers strength and general cardio: named strength sessions ("Heavy Shoulders Legs", "Full Body"), Cardio, HIIT
+  if (/strength|gym|lift|rings|yoga|core|full body|upper|lower|legs|shoulder|arms|chest|back|push|pull|squat|deadlift|kettlebell|\bkb\b|circuit|hiit|cardio|elliptical|\brow|stair/.test(w)) return "gym";
   return "other";
 }
 
