@@ -1,6 +1,6 @@
 // Checks for History range math: npm run test:stats
 import assert from "node:assert/strict";
-import { activityTotals, orderGroups, TILE_SETS, trendOf, windowFor, type Sess } from "../src/lib/stats.ts";
+import { activityTotals, groupOf, orderGroups, TILE_SETS, trendOf, windowFor, type Sess } from "../src/lib/stats.ts";
 import { addDays, nextTourTarget } from "../src/lib/rules.ts";
 
 let n = 0;
@@ -63,5 +63,10 @@ test("next tour target follows the green-light rules", () => {
   assert.deepEqual(nextTourTarget([t("2026-12-01", 2000, 1, 2)]), { lo: 2000, hi: 2000, tone: "warn" });
   assert.deepEqual(nextTourTarget([t("2026-12-01", 2000, 5, 0)]), { lo: 1000, hi: 1500, tone: "bad" });
   assert.equal(nextTourTarget([t("2026-12-01", 2000, 1, null)]), null);
+});
+test("free-text sessions land in the right group: strength and cardio are gym, touring is backcountry", () => {
+  const g = (what: string) => groupOf({ kind: "workout", what, workout_id: null }, []);
+  assert.deepEqual(["Heavy Shoulders Legs", "CICI 1 Full Body", "Cardio", "Touring - Recovery", "Stair stepper"].map(g), ["gym", "gym", "gym", "gym", "gym"]);
+  assert.deepEqual(["Touring", "Tour", "Backcountry ski", "Resort ski", "Trail run", "Crunches", "Tennis", "Arrowhead"].map(g), ["tour", "tour", "tour", "resort", "run", "other", "other", "other"]);
 });
 console.log(`${n} passed`);
