@@ -18,9 +18,9 @@ const ICONS: Record<string, React.ReactNode> = {
 };
 const TABS = [
   { href: "/", key: "today", label: "Today" },
-  { href: "#coach", key: "coach", label: "Coach" },
-  { href: "/body", key: "body", label: "Body" },
+  { href: "#coach", key: "coach", label: "Coach" }, // phone tabs only: the laptop menu leaves it out (Ask coach is in the top bar)
   { href: "/plan", key: "plan", label: "Plan" },
+  { href: "/body", key: "body", label: "Body" },
   { href: "/history", key: "history", label: "History" },
   { href: "/library", key: "library", label: "Library" },
 ];
@@ -97,7 +97,7 @@ export default function Shell({ children }: { children: React.ReactNode }) {
       {/* laptop: slide-out menu */}
       <aside className={`navdrawer${menu || peek ? " open" : ""}${peek && !menu ? " peek" : ""}`} aria-label="Menu" aria-hidden={!menu && !peek} inert={!menu && !peek} onMouseEnter={hoverOn} onMouseLeave={hoverOff} onClick={() => setPeek(false)}>
         <nav className="dnav" aria-label="Main menu">
-          {TABS.map((t) => t.key === "coach" ? coachBtn("dnavbtn") : (
+          {TABS.filter((t) => t.key !== "coach").map((t) => (
             <Link key={t.key} href={t.href} aria-current={active(t.href) ? "page" : undefined}>
               {ICONS[t.key]}<span>{t.label}</span>
             </Link>
