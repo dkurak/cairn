@@ -127,7 +127,7 @@ export default function History() {
 
       <div className="grid2">
         <SectionCard title={`Sessions per ${st.bucket}`} aside="by activity">
-          <StackedBars series={st.series} bucket={st.bucket} currentStart={weekStart(today)} />
+          <StackedBars series={st.series} bucket={st.bucket} currentStart={weekStart(today)} order={present} />
           <TypeLegend keys={present} />
           <p className="note m0">
             {st.variety} different {st.variety === 1 ? "activity" : "activities"} in this range{st.top ? `; ${st.top.label} is ${st.top.pct}% of your sessions` : ""}.
@@ -144,14 +144,15 @@ export default function History() {
         <SectionCard title="By activity" aside={`${st.sess.length} sessions`}>
           {st.groupRows.length ? (
             <div className="typerows">
-              {st.groupRows.map((g) => (
-                <div key={g.key} className="typerow">
+              {st.groupRows.map((g, i) => (
+                <div key={g.key} className={`typerow${i && st.groupRows[i - 1].family !== g.family ? " famstart" : ""}`}>
                   <span className="tname"><span className="sw" style={{ background: g.color }} aria-hidden="true" />{g.label}</span>
-                  <span className="ttrack" aria-hidden="true"><span className="tfill" style={{ width: `${Math.max(4, (g.count / st.groupRows[0].count) * 100)}%`, background: g.color }} /></span>
+                  <span className="ttrack" aria-hidden="true"><span className="tfill" style={{ width: `${Math.max(4, (g.count / Math.max(...st.groupRows.map((r) => r.count))) * 100)}%`, background: g.color }} /></span>
                   <span className="tmeta"><strong>{g.count}</strong> · {g.pct}%</span>
                   <span className="tsub">
                     {g.daysAgo == null ? "" : g.daysAgo === 0 ? "last: today" : `last: ${g.daysAgo >= 14 ? `${Math.round(g.daysAgo / 7)} wk` : `${g.daysAgo} d`} ago`}
                     {g.vert > 0 ? ` · ${g.vert.toLocaleString()} ft of vert` : ""}{g.miles >= 1 ? ` · ${Math.round(g.miles).toLocaleString()} mi` : ""}
+                    {g.whats.length > 0 && <><br />{g.whats.slice(0, 6).map((w) => `${w.what} ${w.n}`).join(", ")}{g.whats.length > 6 ? `, +${g.whats.length - 6} more` : ""}</>}
                   </span>
                 </div>
               ))}

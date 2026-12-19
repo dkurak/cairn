@@ -220,8 +220,9 @@ export function PainLine({ points, label }: { points: PainPt[] & { at?: string }
 }
 
 /* ---------- sessions per week / month, stacked by activity type ---------- */
-export function StackedBars({ series, bucket, currentStart }: { series: Bucket[]; bucket: "week" | "month"; currentStart: string }) {
+export function StackedBars({ series, bucket, currentStart, order }: { series: Bucket[]; bucket: "week" | "month"; currentStart: string; order?: GroupKey[] }) {
   const { ref, tip, show, hide } = useTip();
+  const groups = (order ?? GROUPS.map((g) => g.key)).map(groupInfo);
   const W = 560, H = 210, L = 26, R = 6, T = 14, B = 26;
   const max = Math.max(4, ...series.map((b) => b.total));
   const top = max % 2 ? max + 1 : max;
@@ -230,7 +231,7 @@ export function StackedBars({ series, bucket, currentStart }: { series: Bucket[]
   const y = (v: number) => T + (1 - v / top) * (H - T - B);
   const every = Math.ceil(series.length / 8);
   const labelOf = (d: string) => (bucket === "week" ? md(d) : parse(d).toLocaleDateString(undefined, { month: "short" }));
-  const tipText = (b: Bucket) => `${bucket === "week" ? "Week of " : ""}${bucket === "week" ? md(b.start) : parse(b.start).toLocaleDateString(undefined, { month: "long", year: "numeric" })}: ${b.total} session${b.total === 1 ? "" : "s"}${GROUPS.filter((g) => b.counts[g.key]).map((g) => ` · ${g.label} ${b.counts[g.key]}`).join("")}`;
+  const tipText = (b: Bucket) => `${bucket === "week" ? "Week of " : ""}${bucket === "week" ? md(b.start) : parse(b.start).toLocaleDateString(undefined, { month: "long", year: "numeric" })}: ${b.total} session${b.total === 1 ? "" : "s"}${groups.filter((g) => b.counts[g.key]).map((g) => ` · ${g.label} ${b.counts[g.key]}`).join("")}`;
   return (
     <div ref={ref} className="rel">
       <svg className="viz" viewBox={`0 0 ${W} ${H}`} width="100%" role="img" aria-label={`Sessions per ${bucket} by activity type`}>
@@ -244,7 +245,7 @@ export function StackedBars({ series, bucket, currentStart }: { series: Bucket[]
           return (
             <g key={b.start} onMouseEnter={(e) => b.total && show(e, tipText(b))} onMouseLeave={hide} onClick={(e) => b.total && show(e, tipText(b))}>
               <rect x={L + i * slot} y={T} width={slot} height={H - T - B} fill="transparent" tabIndex={b.total ? 0 : undefined} aria-label={tipText(b)} />
-              {GROUPS.filter((g) => b.counts[g.key]).map((g) => {
+              {groups.filter((g) => b.counts[g.key]).map((g) => {
                 const n = b.counts[g.key] as number;
                 const y1 = y(acc + n), y0 = y(acc);
                 acc += n;
@@ -261,8 +262,8 @@ export function StackedBars({ series, bucket, currentStart }: { series: Bucket[]
 }
 
 export function TypeLegend({ keys }: { keys?: GroupKey[] }) {
-  const list = keys ? GROUPS.filter((g) => keys.includes(g.key)) : GROUPS;
-  return <ul className="legend" aria-label="Activity types">{list.map((g) => <li key={g.key}><span className="sw" style={{ background: g.color }} aria-hidden="true" />{g.label}</li>)}</ul>;
+  const list = keys ? keys.map(groupInfo) : GROUPS;
+  return <ul className="legend" aria-label="Activity types">{list.map((g, i) => <li key={g.key} className={i && list[i - 1].family !== g.family ? "famstart" : undefined}><span className="sw" style={{ background: g.color }} aria-hidden="true" />{g.label}</li>)}</ul>;
 }
 
 /* ---------- calendar heatmap coloured by activity type ---------- */

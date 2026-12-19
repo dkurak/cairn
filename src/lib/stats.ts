@@ -34,18 +34,29 @@ export function categoryOf(e: LogEntry, workouts: Workout[]): string {
 export const categoryLabel = (c: string) => CATEGORY_LABEL[c] ?? c;
 
 // ---------- activity groups: the "versatility" view. One colour per group, always the same one.
-// Families share a hue and sit side by side: ski (blues: backcountry dark, resort light), cardio (oranges: bike, run, hike). ----------
+// Families share a hue and sit side by side, in this order: gym (purple) / ski (blues: resort, backcountry) /
+// on foot (oranges: run, hike) / bike (red, its own) / swim + other (greys). Other always goes last. ----------
 export type GroupKey = "gym" | "tour" | "resort" | "bike" | "run" | "hike" | "swim" | "other";
-export const GROUPS: { key: GroupKey; label: string; color: string }[] = [
-  { key: "gym", label: "Gym & strength", color: "var(--gymc)" },
-  { key: "tour", label: "Backcountry ski", color: "var(--ski1)" },
-  { key: "resort", label: "Resort ski", color: "var(--ski2)" },
-  { key: "bike", label: "Bike", color: "var(--car1)" },
-  { key: "run", label: "Run", color: "var(--car2)" },
-  { key: "hike", label: "Hike", color: "var(--car3)" },
-  { key: "swim", label: "Swim", color: "var(--swimc)" },
-  { key: "other", label: "Other", color: "var(--muted)" },
+export type FamilyKey = "gym" | "ski" | "foot" | "bike" | "misc";
+export const GROUPS: { key: GroupKey; label: string; color: string; family: FamilyKey }[] = [
+  { key: "gym", label: "Gym & strength", color: "var(--gymc)", family: "gym" },
+  { key: "resort", label: "Resort ski", color: "var(--ski2)", family: "ski" },
+  { key: "tour", label: "Backcountry ski", color: "var(--ski1)", family: "ski" },
+  { key: "run", label: "Run", color: "var(--car1)", family: "foot" },
+  { key: "hike", label: "Hike", color: "var(--car2)", family: "foot" },
+  { key: "bike", label: "Bike", color: "var(--bikec)", family: "bike" },
+  { key: "swim", label: "Swim", color: "var(--swimc)", family: "misc" },
+  { key: "other", label: "Other", color: "var(--othc)", family: "misc" },
 ];
+/** Groups in display order: families stay fixed, and inside the ski and on-foot families the most frequent goes first. */
+export function orderGroups(counts: Partial<Record<GroupKey, number>>): GroupKey[] {
+  const idx = (k: GroupKey) => GROUPS.findIndex((g) => g.key === k);
+  const fam = (k: GroupKey) => groupInfo(k).family;
+  const famIdx = (k: GroupKey) => GROUPS.findIndex((g) => g.family === fam(k));
+  const byFreq = (k: GroupKey) => fam(k) === "ski" || fam(k) === "foot";
+  return GROUPS.map((g) => g.key).sort((a, b) =>
+    famIdx(a) - famIdx(b) || (byFreq(a) ? (counts[b] ?? 0) - (counts[a] ?? 0) : 0) || idx(a) - idx(b));
+}
 export const groupInfo = (k: GroupKey) => GROUPS.find((g) => g.key === k)!;
 
 /** Which kind of activity an entry is. Library workouts are gym; the rest is read from what was logged. */
@@ -120,7 +131,7 @@ export type Stats = {
   painSessions: { date: string; p: number }[];
   // versatility
   sess: Sess[];                                  // every session in the window, logged or from the watch
-  groupRows: GroupRow[];                         // one row per activity type, most sessions first
+  groupRows: GroupRow[];                         // one row per activity type, grouped by family (orderGroups)
   series: Bucket[];                              // sessions per week (or per month on long ranges), split by type
   bucket: "week" | "month";
   variety: number;                               // how many different types in the window
@@ -128,7 +139,7 @@ export type Stats = {
   dormant: { label: string; days: number }[];    // types you do, but not in the last 4 weeks
   perDayGroups: Map<string, GroupKey[]>;
 };
-export type GroupRow = { key: GroupKey; label: string; color: string; count: number; pct: number; lastDate: string | null; daysAgo: number | null; vert: number; miles: number };
+export type GroupRow = { key: GroupKey; label: string; color: string; family: FamilyKey; count: number; whats: { what: string; n: number }[]; pct: number; lastDate: string | null; daysAgo: number | null; vert: number; miles: number };
 export type Bucket = { start: string; label: string; counts: Partial<Record<GroupKey, number>>; total: number };
 
 const minsIn = (notes: string) => Number(/(\d+) min/.exec(notes)?.[1] ?? 0);
@@ -199,11 +210,17 @@ export function computeStats(data: AppData, range: RangeKey, today: string): Sta
   const lastBy = new Map<GroupKey, string>();
   for (const x of everything) if (x.date <= today && (lastBy.get(x.group) ?? "") < x.date) lastBy.set(x.group, x.date);
   const total = sess.length;
-  const groupRows: GroupRow[] = GROUPS.map((g) => {
+  const groupCounts: Partial<Record<GroupKey, number>> = {};
+  for (const x of sess) groupCounts[x.group] = (groupCounts[x.group] ?? 0) + 1;
+  const order = orderGroups(groupCounts);
+  const groupRows: GroupRow[] = order.map(groupInfo).map((g) => {
     const mine = sess.filter((x) => x.group === g.key);
     const last = lastBy.get(g.key) ?? null;
-    return { key: g.key, label: g.label, color: g.color, count: mine.length, pct: total ? Math.round((mine.length / total) * 100) : 0, lastDate: last, daysAgo: last ? Math.round((+parse(today) - +parse(last)) / 86400000) : null, vert: mine.reduce((a, x) => a + x.vert, 0), miles: mine.reduce((a, x) => a + x.miles, 0) };
-  }).filter((r) => r.count > 0).sort((a, b) => b.count - a.count);
+    const names = new Map<string, number>();
+    if (g.key === "other") for (const x of mine) names.set(x.what.trim() || "Untitled", (names.get(x.what.trim() || "Untitled") ?? 0) + 1);
+    const whats = [...names.entries()].map(([what, n]) => ({ what, n })).sort((a, b) => b.n - a.n);
+    return { key: g.key, label: g.label, color: g.color, family: g.family, whats, count: mine.length, pct: total ? Math.round((mine.length / total) * 100) : 0, lastDate: last, daysAgo: last ? Math.round((+parse(today) - +parse(last)) / 86400000) : null, vert: mine.reduce((a, x) => a + x.vert, 0), miles: mine.reduce((a, x) => a + x.miles, 0) };
+  }).filter((r) => r.count > 0);
   const recentCut = addDays(today, -27);
   const doneRecently = new Set(everything.filter((x) => x.date >= recentCut && x.date <= today).map((x) => x.group));
   const dormant = GROUPS.filter((g) => g.key !== "other" && lastBy.has(g.key) && !doneRecently.has(g.key)).map((g) => ({ label: g.label, days: Math.round((+parse(today) - +parse(lastBy.get(g.key) as string)) / 86400000) })).sort((a, b) => a.days - b.days);
@@ -213,7 +230,7 @@ export function computeStats(data: AppData, range: RangeKey, today: string): Sta
   return {
     sess, groupRows, series, bucket, perDayGroups, dormant,
     variety: new Set(sess.map((x) => x.group).filter((g) => g !== "other")).size,
-    top: groupRows[0] ? { label: groupRows[0].label, pct: groupRows[0].pct } : null,
+    top: groupRows.length ? (({ label, pct }) => ({ label, pct }))(groupRows.reduce((a, b) => (b.count > a.count ? b : a))) : null,
     win, sessions, prevSessions, weekly,
     activeDays: new Set(sessions.map((e) => e.date)).size,
     totalDays: Math.round((+parse(win.end) - +parse(win.start)) / 86400000) + 1,
