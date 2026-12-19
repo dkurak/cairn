@@ -15,9 +15,10 @@ type Props = {
   onCheck: (areaId: string, pain: number) => void;
   onAdd: (name: string) => void;
   onResolve: (areaId: string) => void;
+  from?: string; // the chart's range (Body's range buttons)
 };
 
-export default function PainCard({ areas, checks, log, today, hint, onCheck, onAdd, onResolve }: Props) {
+export default function PainCard({ areas, checks, log, today, hint, onCheck, onAdd, onResolve, from }: Props) {
   const [name, setName] = useState("");
   const [adding, setAdding] = useState(false);
   const active = areas.filter((a) => a.active);
@@ -40,7 +41,7 @@ export default function PainCard({ areas, checks, log, today, hint, onCheck, onA
             <small>{trendNote(checks, a.id)}</small>
           </div>
           <PainPicker value={checkOn(checks, a.id, today)?.pain ?? null} allowClear={false} label={`${a.name} pain today, 0 to 10`} onChange={(v) => v != null && onCheck(a.id, v)} />
-          <PainLine points={pointsFor(a)} label={a.name} />
+          <PainLine points={pointsFor(a)} label={a.name} from={from} to={from ? today : undefined} />
           <button className="link self-start small" onClick={() => onResolve(a.id)}>Mostly better - stop tracking {a.name}</button>
         </div>
       ))}

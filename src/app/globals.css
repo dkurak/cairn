@@ -806,3 +806,7 @@ h2 .sw { margin-right: 8px; vertical-align: middle; }
 .vk-week { display: grid; grid-template-columns: repeat(7, 1fr); gap: 3px; margin: 8px 0 4px; }
 .vk-week span { height: 22px; border-radius: 4px; background: var(--bg); border: 1px solid var(--line); overflow: hidden; }
 .vk-week i { display: block; height: 100%; background: var(--accent); }
+
+/* Body: When pain rises */
+.kpis.k3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.nw { white-space: nowrap; }

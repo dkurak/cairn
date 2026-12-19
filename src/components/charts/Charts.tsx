@@ -7,6 +7,7 @@ import { weekStart } from "@/lib/stats";
 import { painClass } from "@/lib/rules";
 
 import { parseISO as parse, shortDate as md } from "@/lib/format";
+import type { Feel } from "@/lib/types";
 
 /* ---------- stat tile ---------- */
 export function StatTile({ label, value, sub, delta }: {
@@ -141,19 +142,19 @@ export function PainTrend({ win, sessions, checks, checkLabel }: { win: Window; 
   );
 }
 
-/* ---------- activity heatmap (weeks x weekdays) ---------- */
-export function Heatmap({ win, perDay, today }: { win: Window; perDay: Map<string, string[]>; today: string }) {
+/* ---------- shared calendar grid (weeks x weekdays): Heatmap, TypeHeatmap, FeelHeatmap ---------- */
+type GridCell = { fill: string; second?: string; label: string; on: boolean };
+function DayGrid({ win, today, aria, cellFor }: { win: Window; today: string; aria: string; cellFor: (d: string) => GridCell }) {
   const { ref, tip, show, hide } = useTip();
   const cell = win.buckets <= 8 ? 28 : win.buckets <= 20 ? 18 : 14, gap = win.buckets <= 8 ? 5 : 3, left = 30, top = 18;
   const W = left + win.buckets * (cell + gap), H = top + 7 * (cell + gap);
-  const level = (n: number) => (n === 0 ? "var(--bg)" : `color-mix(in srgb, var(--accent) ${n === 1 ? 38 : n === 2 ? 68 : 100}%, var(--surface))`);
   const days = ["Mon", "", "Wed", "", "Fri", "", ""];
   const gridStart = weekStart(win.start);
   const cols = Array.from({ length: win.buckets }, (_, w) => Array.from({ length: 7 }, (_, d) => addDays(gridStart, w * 7 + d)));
   let lastMonth = "";
   return (
     <div ref={ref} className="rel" style={{ maxWidth: W }}>
-      <svg className="viz" viewBox={`0 0 ${W} ${H}`} width="100%" role="img" aria-label="Sessions per day">
+      <svg className="viz" viewBox={`0 0 ${W} ${H}`} width="100%" role="img" aria-label={aria}>
         {days.map((d, i) => d && <text key={i} x={left - 5} y={top + i * (cell + gap) + cell / 2 + 4} textAnchor="end">{d}</text>)}
         {cols.map((col, w) => {
           const m = parse(col[0]).toLocaleDateString(undefined, { month: "short" });
@@ -163,11 +164,15 @@ export function Heatmap({ win, perDay, today }: { win: Window; perDay: Map<strin
               {showM && <text x={left + w * (cell + gap)} y={10}>{m}</text>}
               {col.map((d, i) => {
                 if (d > today || d < win.start) return null; // nothing before the first tracked day
-                const names = perDay.get(d) ?? [];
-                const label = `${parse(d).toLocaleDateString(undefined, { weekday: "short", month: "short", day: "numeric" })} · ${names.length ? names.join(", ") : "no session"}`;
-                return <rect key={d} x={left + w * (cell + gap)} y={top + i * (cell + gap)} width={cell} height={cell} rx="3" fill={level(names.length)} stroke={names.length ? "none" : "var(--line)"} strokeWidth=".6"
-                  tabIndex={names.length ? 0 : undefined} aria-label={label}
-                  onMouseEnter={(e) => show(e, label)} onClick={(e) => show(e, label)} onFocus={(e) => show({ clientX: e.currentTarget.getBoundingClientRect().left, clientY: e.currentTarget.getBoundingClientRect().top }, label)} onMouseLeave={hide} />;
+                const c = cellFor(d);
+                const label = `${parse(d).toLocaleDateString(undefined, { weekday: "short", month: "short", day: "numeric" })} · ${c.label}`;
+                const x = left + w * (cell + gap), yy = top + i * (cell + gap);
+                return (
+                  <g key={d} tabIndex={c.on ? 0 : undefined} aria-label={label} onMouseEnter={(e) => show(e, label)} onClick={(e) => show(e, label)} onFocus={(e) => show({ clientX: e.currentTarget.getBoundingClientRect().left, clientY: e.currentTarget.getBoundingClientRect().top }, label)} onMouseLeave={hide}>
+                    <rect x={x} y={yy} width={cell} height={cell} rx="3" fill={c.on ? c.fill : "var(--bg)"} stroke={c.on ? "none" : "var(--line)"} strokeWidth=".6" />
+                    {c.second && <polygon points={`${x + cell},${yy} ${x + cell},${yy + cell} ${x},${yy + cell}`} fill={c.second} stroke="var(--surface)" strokeWidth="1" />}
+                  </g>
+                );
               })}
             </g>
           );
@@ -176,6 +181,12 @@ export function Heatmap({ win, perDay, today }: { win: Window; perDay: Map<strin
       <TipBubble tip={tip} />
     </div>
   );
+}
+
+/* ---------- activity heatmap (weeks x weekdays) ---------- */
+export function Heatmap({ win, perDay, today }: { win: Window; perDay: Map<string, string[]>; today: string }) {
+  const level = (n: number) => `color-mix(in srgb, var(--accent) ${n === 1 ? 38 : n === 2 ? 68 : 100}%, var(--surface))`;
+  return <DayGrid win={win} today={today} aria="Sessions per day" cellFor={(d) => { const names = perDay.get(d) ?? []; return { on: names.length > 0, fill: level(names.length), label: names.length ? names.join(", ") : "no session" }; }} />;
 }
 
 /* ---------- sparkline ---------- */
@@ -195,26 +206,31 @@ export function Spark({ values, label }: { values: number[]; label: string }) {
 }
 
 /* ---------- one area's pain over time (Body) ---------- */
-export function PainLine({ points, label }: { points: PainPt[] & { at?: string }[]; label: string }) {
-  const pts = [...points].sort((a, b) => (a.date === b.date ? (((a as { at?: string }).at ?? "") < ((b as { at?: string }).at ?? "") ? -1 : 1) : a.date < b.date ? -1 : 1)).slice(-20);
-  if (pts.length < 2) return <p className="empty">A couple more checks and the trend shows up. Goal: 3 or below.</p>;
+export function PainLine({ points, label, from, to }: { points: PainPt[] & { at?: string }[]; label: string; from?: string; to?: string }) {
+  const sorted = [...points].sort((a, b) => (a.date === b.date ? (((a as { at?: string }).at ?? "") < ((b as { at?: string }).at ?? "") ? -1 : 1) : a.date < b.date ? -1 : 1));
+  // with a range: every point in it, placed by date; without: the last 20, evenly spaced
+  const pts = from ? sorted.filter((p) => p.date >= from && (!to || p.date <= to)) : sorted.slice(-20);
+  if (pts.length < 2) return <p className="empty">{from && sorted.length >= 2 ? "Fewer than 2 checks in this range - try a longer one." : "A couple more checks and the trend shows up. Goal: 3 or below."}</p>;
   const W = 480, H = 160, L = 26, R = 10, T = 10, B = 24;
-  const x = (i: number) => L + (i * (W - L - R)) / (pts.length - 1);
+  const end = to ?? pts[pts.length - 1].date;
+  const span = from ? Math.max(1, Math.round((+parse(end) - +parse(from)) / 86400000)) : 0;
+  const x = (i: number) => from ? L + (Math.round((+parse(pts[i].date) - +parse(from)) / 86400000) / span) * (W - L - R) : L + (i * (W - L - R)) / (pts.length - 1);
   const y = (p: number) => T + ((10 - p) * (H - T - B)) / 10;
   const line = pts.map((p, i) => `${i ? "L" : "M"}${x(i).toFixed(1)},${y(p.p).toFixed(1)}`).join(" ");
   const area = `${line} L${x(pts.length - 1).toFixed(1)},${y(0)} L${x(0).toFixed(1)},${y(0)} Z`;
   const color = (p: number) => (painClass(p) === "g" ? "var(--good)" : painClass(p) === "w" ? "var(--warn)" : "var(--bad)");
+  const r = pts.length > 60 ? 2.5 : pts.length > 25 ? 3.5 : 4.5;
   return (
-    <svg className="viz" viewBox={`0 0 ${W} ${H}`} width="100%" role="img" aria-label={`${label} pain, last ${pts.length} entries`}>
+    <svg className="viz" viewBox={`0 0 ${W} ${H}`} width="100%" role="img" aria-label={`${label}, ${pts.length} entries, latest ${pts[pts.length - 1].p} of 10`}>
       <rect x={L} y={y(3)} width={W - L - R} height={y(0) - y(3)} fill="var(--good-bg)" />
       {[0, 3, 5, 10].map((v) => (
         <g key={v}><line x1={L} x2={W - R} y1={y(v)} y2={y(v)} stroke="var(--line)" strokeWidth="1" /><text x={L - 6} y={y(v) + 4} textAnchor="end">{v}</text></g>
       ))}
       <path d={area} fill="var(--accent)" opacity=".08" />
       <path d={line} fill="none" stroke="var(--accent)" strokeWidth="2" />
-      {pts.map((p, i) => <circle key={i} cx={x(i)} cy={y(p.p)} r={i === pts.length - 1 ? 6 : 4.5} fill={color(p.p)} />)}
-      <text x={L} y={H - 6}>{md(pts[0].date)}</text>
-      <text x={W - R} y={H - 6} textAnchor="end">{md(pts[pts.length - 1].date)}</text>
+      {pts.map((p, i) => <circle key={i} cx={x(i)} cy={y(p.p)} r={i === pts.length - 1 ? r + 1.5 : r} fill={color(p.p)} />)}
+      <text x={L} y={H - 6}>{md(from ?? pts[0].date)}</text>
+      <text x={W - R} y={H - 6} textAnchor="end">{md(end)}</text>
     </svg>
   );
 }
@@ -268,41 +284,24 @@ export function TypeLegend({ keys }: { keys?: GroupKey[] }) {
 
 /* ---------- calendar heatmap coloured by activity type ---------- */
 export function TypeHeatmap({ win, perDay, names, today }: { win: Window; perDay: Map<string, GroupKey[]>; names: Map<string, string[]>; today: string }) {
-  const { ref, tip, show, hide } = useTip();
-  const cell = win.buckets <= 8 ? 28 : win.buckets <= 20 ? 18 : 14, gap = win.buckets <= 8 ? 5 : 3, left = 30, top = 18;
-  const W = left + win.buckets * (cell + gap), H = top + 7 * (cell + gap);
-  const days = ["Mon", "", "Wed", "", "Fri", "", ""];
-  const gridStart = weekStart(win.start);
-  const cols = Array.from({ length: win.buckets }, (_, w) => Array.from({ length: 7 }, (_, d) => addDays(gridStart, w * 7 + d)));
-  let lastMonth = "";
+  return <DayGrid win={win} today={today} aria="Activity by day, coloured by type" cellFor={(d) => {
+    const gs = perDay.get(d) ?? [];
+    return { on: gs.length > 0, fill: gs[0] ? groupInfo(gs[0]).color : "", second: gs[1] ? groupInfo(gs[1]).color : undefined, label: gs.length ? (names.get(d) ?? []).join(", ") : "no session" };
+  }} />;
+}
+
+/* ---------- calendar heatmap of how you've felt (Body) ---------- */
+export const FEEL_COLOR: Record<Feel, string> = {
+  Rough: "var(--bad)",
+  OK: "var(--warn)",
+  Good: "color-mix(in srgb, var(--good) 55%, var(--surface))",
+  Great: "var(--good)",
+};
+export function FeelHeatmap({ win, feel, today }: { win: Window; feel: Map<string, Feel>; today: string }) {
   return (
-    <div ref={ref} className="rel" style={{ maxWidth: W }}>
-      <svg className="viz" viewBox={`0 0 ${W} ${H}`} width="100%" role="img" aria-label="Activity by day, coloured by type">
-        {days.map((d, i) => d && <text key={i} x={left - 5} y={top + i * (cell + gap) + cell / 2 + 4} textAnchor="end">{d}</text>)}
-        {cols.map((col, w) => {
-          const m = parse(col[0]).toLocaleDateString(undefined, { month: "short" });
-          const showM = m !== lastMonth; lastMonth = m;
-          return (
-            <g key={w}>
-              {showM && <text x={left + w * (cell + gap)} y={10}>{m}</text>}
-              {col.map((d, i) => {
-                if (d > today || d < win.start) return null;
-                const gs = perDay.get(d) ?? [];
-                const label = `${parse(d).toLocaleDateString(undefined, { weekday: "short", month: "short", day: "numeric" })} · ${gs.length ? (names.get(d) ?? []).join(", ") : "no session"}`;
-                const x = left + w * (cell + gap), yy = top + i * (cell + gap);
-                const c1 = gs[0] ? groupInfo(gs[0]).color : "var(--bg)";
-                return (
-                  <g key={d} tabIndex={gs.length ? 0 : undefined} aria-label={label} onMouseEnter={(e) => show(e, label)} onClick={(e) => show(e, label)} onFocus={(e) => show({ clientX: e.currentTarget.getBoundingClientRect().left, clientY: e.currentTarget.getBoundingClientRect().top }, label)} onMouseLeave={hide}>
-                    <rect x={x} y={yy} width={cell} height={cell} rx="3" fill={c1} stroke={gs.length ? "none" : "var(--line)"} strokeWidth=".6" />
-                    {gs[1] && <polygon points={`${x + cell},${yy} ${x + cell},${yy + cell} ${x},${yy + cell}`} fill={groupInfo(gs[1]).color} stroke="var(--surface)" strokeWidth="1" />}
-                  </g>
-                );
-              })}
-            </g>
-          );
-        })}
-      </svg>
-      <TipBubble tip={tip} />
-    </div>
+    <>
+      <DayGrid win={win} today={today} aria="How you felt each day" cellFor={(d) => { const f = feel.get(d); return { on: !!f, fill: f ? FEEL_COLOR[f] : "", label: f ?? "no check-in" }; }} />
+      <ul className="legend" aria-label="Feel colours">{(["Rough", "OK", "Good", "Great"] as Feel[]).map((f) => <li key={f}><span className="sw" style={{ background: FEEL_COLOR[f] }} aria-hidden="true" />{f}</li>)}</ul>
+    </>
   );
 }
