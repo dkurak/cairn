@@ -121,6 +121,17 @@ export function greenLight(state: PlanState, log: LogEntry[], touring: boolean):
   };
 }
 
+/** The next tour's vert target as numbers (same rules as greenLight, for charts): null while waiting on the morning-after check. */
+export function nextTourTarget(log: LogEntry[]): { lo: number; hi: number; tone: "good" | "warn" | "bad" } | null {
+  const t = tours(log)[0];
+  if (!t) return { lo: 1000, hi: 1500, tone: "good" };
+  const v = t.vert_ft ?? 0;
+  if (t.pain_during != null && t.pain_during > 3) return { lo: 1000, hi: 1500, tone: "bad" };
+  if (t.pain_next_am == null || !v) return null;
+  if (t.pain_next_am > 0) return { lo: round50(v), hi: round50(v), tone: "warn" };
+  return { lo: round50(v * 1.2), hi: round50(v * 1.25), tone: "good" };
+}
+
 /** Plans are sequences, not dates: project the remaining items onto upcoming days (one per day, after today's Up next). */
 export function projectedItems(data: AppData): PlanItem[] {
   const n = upNext(data);
