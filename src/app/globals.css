@@ -268,9 +268,9 @@ svg.viz path[fill="none"] { vector-effect: non-scaling-stroke; }
   .navdrawer { display: grid; grid-template-rows: auto 1fr; position: fixed; top: 0; left: 0; bottom: 0; width: 260px; z-index: 9; background: var(--surface); border-right: 1px solid var(--line); box-shadow: 8px 0 24px rgba(10, 20, 25, .12); transform: translateX(-105%); transition: transform .2s ease-out; visibility: hidden; }
   .navdrawer.open { transform: none; visibility: visible; }
   .dnav { display: grid; align-content: start; padding: 8px; }
-  .dnav a, .dnavbtn { display: flex; align-items: center; gap: 12px; padding: 12px 14px; border-radius: 10px; color: var(--ink); text-decoration: none; font: inherit; border: none; background: none; text-align: left; width: 100%; }
-  .dnav a:hover, .dnavbtn:hover { background: var(--bg); }
-  .dnav a[aria-current="page"], .dnavbtn[aria-expanded="true"] { color: var(--accent); font-weight: 700; background: var(--bg); }
+  .dnav a { display: flex; align-items: center; gap: 12px; padding: 12px 14px; border-radius: 10px; color: var(--ink); text-decoration: none; font: inherit; border: none; background: none; text-align: left; width: 100%; }
+  .dnav a:hover { background: var(--bg); }
+  .dnav a[aria-current="page"] { color: var(--accent); font-weight: 700; background: var(--bg); }
 }
 @media (prefers-reduced-motion: reduce) { .navdrawer, .scrim { transition: none; } }
 

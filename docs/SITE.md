@@ -49,8 +49,8 @@ flowchart TD
 | Piece | Where | Notes |
 |---|---|---|
 | Top bar | `Shell.tsx` | menu button (laptop only), "Cairn", At home / Traveling switch, avatar to `/account` |
-| Bottom tabs (phone) | `Shell.tsx` | Today, Coach (opens the pane), Body, Plan, History, Library |
-| Slide-out menu (laptop) | `Shell.tsx` | pushes the page right, stays open while navigating, remembered in `localStorage` (`cairn.menu`) |
+| Bottom tabs (phone) | `Shell.tsx` | Today, Coach (opens the pane), Plan, Body, History, Library |
+| Slide-out menu (laptop) | `Shell.tsx` | Today, Plan, Body, History, Library (no Coach: "Ask coach" is in the top bar); pushes the page right, stays open while navigating, remembered in `localStorage` (`cairn.menu`) |
 | Usage tracker | `Usage.tsx` `useUsageTracking` (in `Shell`) | one `view` per screen with time on screen (paths normalised by `pageOf` in `lib/usage.ts`), one `tap` per button/link with its card's title (`tileOf`: card h2, Coach, sheet, Menu, Top bar). Queued in `localStorage` (`cairn.usageQ`), saved to `usage_events` every 20s and when the app is hidden. Own rows only. A control can set `data-track` for a better label |
 | Pull to refresh | `PullToRefresh.tsx` (in `Shell`) | home-screen app only (Safari has its own): pull down from the top, spinner, release to reload the page (new data + new version); ignored in the coach pane, sheets, the day strip and inputs |
 | Coach pane | `CoachDrawer.tsx` + `Chat.tsx` | right side, pushes the page left; stays mounted so the chat keeps its state; Esc closes |
@@ -267,4 +267,5 @@ Still open:
 - 2026-12-19: `groupOf` puts named strength sessions ("Heavy Shoulders Legs", "Full Body"), Cardio, stairs and recovery sessions in Gym & strength and touring text in Backcountry ski, so Other is only what's truly other (e.g. Tennis).
 - 2026-12-19: History: a second, visual KPI row under the KPIs (`KpiVisuals.tsx`: active-days ring, sessions a week vs 7, variety and pain split bars) for Dave to choose from; Trends moved to just above the Activity calendar.
 - 2026-12-19: Body rework: range picker (Week/Month/Quarter/Year/Max), pain and fatigue charts follow it, "How you've felt" calendar heat map, "When pain rises" (`lib/bodyTrends.ts`, `PainRises.tsx`), day-by-day rows moved to a "Daily numbers" table at the bottom (Fatigue card lost its 14-day list). Calendar heat maps share `DayGrid`. Tests: `npm run test:body`.
+- 2026-12-19: Nav order Today, Plan, Body, History, Library (Dave). Coach left the laptop menu (the top bar has "Ask coach"); the phone tabs keep it second.
 - 2026-12-19: Usage tracking: page views (time on screen) and taps per card go to `usage_events` (migration 0020, `lib/usage.ts`, `Usage.tsx` in `Shell`); Profile shows "How you use Cairn" so unused screens and tiles can be cut. Tests: `npm run test:usage`.
