@@ -163,6 +163,8 @@ export function itemMatches(it: PlanItem, what: string, workouts: Workout[], log
   const names = itemWorkoutIds(it, workouts, log).map((id) => workouts.find((x) => x.id === id)?.name.toLowerCase()).filter(Boolean) as string[];
   if (names.includes(w) || it.title.trim().toLowerCase() === w) return true;
   if (names.length) return false;
+  // a library workout is never an activity keyword's match ("SKI3 Mobility" isn't a ski day)
+  if (workouts.some((x) => x.name.toLowerCase() === w)) return false;
   const k = PLAN_KEYWORDS.find((x) => it.title.toLowerCase().includes(x));
   return !!k && w.includes(k);
 }
