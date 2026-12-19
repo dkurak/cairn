@@ -2,12 +2,18 @@ import type { AppData, LogEntry, PainArea, PainCheck, Workout } from "./types";
 import { addDays } from "./rules";
 import { parseISO as parse, toISO as iso } from "./format";
 
-export type RangeKey = "4w" | "13w" | "52w" | "max";
+export type RangeKey = "1w" | "4w" | "13w" | "52w" | "max";
 export const RANGES: { key: RangeKey; label: string; weeks: number }[] = [
   { key: "4w", label: "4 weeks", weeks: 4 },
   { key: "13w", label: "Quarter", weeks: 13 },
   { key: "52w", label: "Year", weeks: 52 },
   { key: "max", label: "Max", weeks: 0 }, // everything since the first tracked day
+];
+/** Body: the same ranges plus a week, with "Month" for the 4 weeks. */
+export const BODY_RANGES: { key: RangeKey; label: string; weeks: number }[] = [
+  { key: "1w", label: "Week", weeks: 1 },
+  { key: "4w", label: "Month", weeks: 4 },
+  ...RANGES.slice(1),
 ];
 
 /** Monday of the week containing the date */
@@ -107,7 +113,7 @@ export function windowFor(range: RangeKey, today: string, first: string | null):
     const weeks = weeksSince(start, today);
     return { start, end: today, weeks, spanWeeks: weeks, buckets, clamped: false, rangeStart: start };
   }
-  const weeks = RANGES.find((r) => r.key === range)!.weeks;
+  const weeks = BODY_RANGES.find((r) => r.key === range)!.weeks;
   const rangeStart = addDays(today, -(weeks * 7 - 1));
   const clamped = !!first && first > rangeStart;
   const start = clamped ? (first as string) : rangeStart;
