@@ -4,7 +4,8 @@ import { withUserTz } from "@/lib/requestTz";
 import { parseISO } from "@/lib/format";
 import { createClient } from "@/lib/supabase/server";
 import { addPainArea, creditUpNext, loadAll, setGoals, logEntries, markDone, saveFatigue, saveIntro, savePainCheck, setLibrarySets, setPhase, setTravel, skipUpNext, startNextWeek, clampPain } from "@/lib/actions";
-import { activePlan, checksFor, doneMap, itemWorkoutIds, primaryArea, sortedLog, todayISO, tours, upNext } from "@/lib/rules";
+import { weekSoFarLine, restateDoneDays } from "@/lib/weekDone";
+import { activePlan, checksFor, doneMap, itemWorkoutIds, planWindow, primaryArea, sortedLog, todayISO, tours, upNext } from "@/lib/rules";
 import type { PlanProposal, ProgramProposal, ProgramWeeksProposal, Proposal, WorkoutProposal } from "@/lib/proposals";
 import { nudgeLine, programAhead, programHealth, programNudge, storedWeek } from "@/lib/programWeeks";
 import { digest, digestLine } from "@/lib/review";
@@ -97,6 +98,7 @@ Role: ${profile.role}. ${profile.role === "admin" ? "As admin, saving a change t
 Plan (${state.travel ? "travel mode ON" : "home"}): ${plan?.items.length ? plan.items.map((i) => `${i.key} ${i.day}: ${i.title} [${i.workout_ids.map(wName).join(", ")}]`).join("; ") : "EMPTY - no weekly plan yet"}.
 Travel info: ${state.travel ? JSON.stringify(state.travel_info) : "not traveling"}.
 Phase: ${state.phase}. Week ${state.week}. Done: ${JSON.stringify(doneMap(state))}.
+This week so far (Mon-today, what they actually logged): ${weekSoFarLine(data.log, today, plan, doneMap(state))}.
 Up next: ${n.type === "item" || n.type === "calm" ? `${n.item.key} ${n.item.title}` : n.type === "empty" ? "no plan yet" : "week complete"}. Details: ${JSON.stringify(upNextWorkouts)}
 Recent log (newest first): ${JSON.stringify(recent)}
 ${profileLine(profile, data.weights, todayISO())}
@@ -153,6 +155,7 @@ How to work:
 - Pivots: when plans change mid-program (new date, a check is wrong or too easy, phases need stretching, fewer days a week, a manual check is now met), call propose_program_update with ONLY the fields that change - don't start a new program for an adjustment. Phases and criteria are full lists when you send them; preferences merge. Progress (start date, current week, checks so far) carries on. Say in one line why. If the change also affects this week, follow with propose_plan_change.
 - Finishing a milestone: when the program line says ALL MET, tell them and offer to call it done. They can also call it done early - it's their call; say plainly which checks are still unproven (e.g. "hip's been 0-1 for 3 days, the usual bar is 7 plus a clean short tour") and let them decide. When done, ask in a few words how it went (save as outcome), then offer to resume the program it paused and, if they're in the calm phase, to switch to build.
 - Building a week from a description ("3 strength days, 2 easy, a tour Saturday", "more upper body this week"): if one or two things that change the plan are missing (days available, equipment, time per session), ask them first in one message. Otherwise build it: prefer workouts already in the library; create new ones with propose_workout only when nothing fits (full rundown, hip swaps in tips); then call propose_plan_change once with the whole week. You can name the new workouts you just proposed in the plan - they are bundled into one card and saved together. Say in 2-4 lines how the week serves their goals and their pain rule.
+- The week follows what was done: when you restate or change this week's plan, every day already past (and anything logged today) is what they actually did, from "This week so far" - never the item the old plan had there. If they did a different workout, toured instead of resting, or skied, that day IS that session (title, workouts, a short "Done" note with pain). Only today's remaining and later days are open to change. Build later days from what's been done (e.g. a big tour Thu means an easier Fri-Sat). The app also enforces this on the card, so trust the result note.
 - Red flags (pain at rest or at night, catching or clicking deep in a joint, numbness, limping that won't settle) -> suggest PT or sports med.`;
 }
 
@@ -686,17 +689,23 @@ async function handle(req: Request) {
         for (const b of bundled) { const k = proposals.indexOf(b); if (k >= 0) proposals.splice(k, 1); }
         const planKind = i.kind === "travel" ? "travel" : "home";
         const plan: PlanProposal = { type: "plan", reason: String(i.reason ?? "").slice(0, 300), kind: planKind, items, ...(bundled.length ? { new_workouts: bundled, bundled_from: bundledFrom } : {}) };
-        // week 1 of a program proposed in this turn: it rides on the program card
+        const today = todayISO();
+        // week 1 of a program proposed in this turn: it rides on the program card (it starts today, so only today's sessions are its own)
         const prog = planKind === "home" ? proposals.find((p): p is ProgramProposal => p.type === "program" && p.activate && !p.first_week) : undefined;
+        // otherwise a home plan belongs to the active program's current week
+        const ap = planKind === "home" && !prog ? activeProgram(data) : undefined;
+        if (ap) { plan.program_id = ap.id; plan.program_week = programPosition(ap).week; }
+        // this week's days that are already done show what was logged, not the old plan's item
+        const from = prog ? today : planWindow({ kind: "home", program_id: plan.program_id, program_week: plan.program_week }, today, data.programs).from;
+        const restated = planKind === "home" ? restateDoneDays(items, data.log, data.workouts, today, from) : { items, changed: [] as string[] };
+        plan.items = restated.items;
+        const same = restated.changed.length ? ` ${restated.changed.join(", ")} now show what they actually logged those days (the old plan's items there were replaced) - say so in a few words.` : "";
         if (prog) {
           prog.first_week = { ...plan, program_week: 1 };
-          return { ok: true, note: `Bundled into the "${prog.title}" program card as week 1. Nothing is saved until they tap Start.` };
+          return { ok: true, note: `Bundled into the "${prog.title}" program card as week 1. Nothing is saved until they tap Start.${same}` };
         }
-        // otherwise a home plan belongs to the active program's current week
-        const ap = planKind === "home" ? activeProgram(data) : undefined;
-        if (ap) { plan.program_id = ap.id; plan.program_week = programPosition(ap).week; }
         proposals.push(plan);
-        return { ok: true, note: `Shown to the person as one card${bundled.length ? ` with ${bundled.length} new workout(s) bundled in` : ""}${ap ? ` (week ${plan.program_week} of "${ap.title}")` : ""}. It is NOT saved until they tap Save.` };
+        return { ok: true, note: `Shown to the person as one card${bundled.length ? ` with ${bundled.length} new workout(s) bundled in` : ""}${ap ? ` (week ${plan.program_week} of "${ap.title}")` : ""}. It is NOT saved until they tap Save.${same}` };
       }
       case "propose_program_weeks": {
         const ap = activeProgram(data);
