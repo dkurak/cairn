@@ -3,6 +3,7 @@ import { useEffect, useMemo, useState } from "react";
 import { useApp } from "@/components/AppProvider";
 import { IntroCard, SetsCard } from "@/components/AboutYou";
 import People from "@/components/People";
+import { UsageCard } from "@/components/Usage";
 import { ConfirmButton, PageHeader, SectionCard } from "@/components/ui";
 import { setGoals } from "@/lib/actions";
 import { shortDate } from "@/lib/format";
@@ -165,6 +166,8 @@ export default function Account() {
           {msg && <span className={msg.ok ? "note" : "status"} role="status">{msg.text}</span>}
         </form>
       </SectionCard>
+
+      <UsageCard />
 
       {p.role === "admin" && <People />}
     </div>

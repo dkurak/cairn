@@ -7,6 +7,7 @@ import Logo from "./Logo";
 import { setTravel } from "@/lib/actions";
 import { optTravel } from "@/lib/optimistic";
 import PullToRefresh from "./PullToRefresh";
+import { useUsageTracking } from "./Usage";
 
 const ICONS: Record<string, React.ReactNode> = {
   today: <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4" /><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6 7 7M17 17l1.4 1.4M5.6 18.4 7 17M17 7l1.4-1.4" /></svg>,
@@ -29,6 +30,7 @@ export default function Shell({ children }: { children: React.ReactNode }) {
   const path = usePathname();
   const { data, sb, run, openTravel, status, coachOpen, setCoachOpen, askCoach, page } = useApp();
   const { state, profile } = data;
+  useUsageTracking(sb, state.user_id, path);
   const [menu, setMenu] = useState(false);
   // hover the three lines to peek at the menu (overlays the page); click to pin it open (pushes the page)
   const [peek, setPeek] = useState(false);
