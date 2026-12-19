@@ -49,8 +49,8 @@ flowchart TD
 | Piece | Where | Notes |
 |---|---|---|
 | Top bar | `Shell.tsx` | menu button (laptop only), "Cairn", At home / Traveling switch, avatar to `/account` |
-| Bottom tabs (phone) | `Shell.tsx` | Today, Coach (opens the pane), Body, Plan, History, Library |
-| Slide-out menu (laptop) | `Shell.tsx` | pushes the page right, stays open while navigating, remembered in `localStorage` (`cairn.menu`) |
+| Bottom tabs (phone) | `Shell.tsx` | Today, Coach (opens the pane), Plan, Body, History, Library |
+| Slide-out menu (laptop) | `Shell.tsx` | Today, Plan, Body, History, Library (no Coach: "Ask coach" is in the top bar); pushes the page right, stays open while navigating, remembered in `localStorage` (`cairn.menu`) |
 | Pull to refresh | `PullToRefresh.tsx` (in `Shell`) | home-screen app only (Safari has its own): pull down from the top, spinner, release to reload the page (new data + new version); ignored in the coach pane, sheets, the day strip and inputs |
 | Coach pane | `CoachDrawer.tsx` + `Chat.tsx` | right side, pushes the page left; stays mounted so the chat keeps its state; Esc closes |
 | Log sheet | `LogSheet.tsx` (opened by `openLog`) | workout(s), date, vert, pain, feel, notes; also used for rest days and back-dated entries |
@@ -266,3 +266,4 @@ Still open:
 - 2026-12-19: `groupOf` puts named strength sessions ("Heavy Shoulders Legs", "Full Body"), Cardio, stairs and recovery sessions in Gym & strength and touring text in Backcountry ski, so Other is only what's truly other (e.g. Tennis).
 - 2026-12-19: History: a second, visual KPI row under the KPIs (`KpiVisuals.tsx`: active-days ring, sessions a week vs 7, variety and pain split bars) for Dave to choose from; Trends moved to just above the Activity calendar.
 - 2026-12-19: Body rework: range picker (Week/Month/Quarter/Year/Max), pain and fatigue charts follow it, "How you've felt" calendar heat map, "When pain rises" (`lib/bodyTrends.ts`, `PainRises.tsx`), day-by-day rows moved to a "Daily numbers" table at the bottom (Fatigue card lost its 14-day list). Calendar heat maps share `DayGrid`. Tests: `npm run test:body`.
+- 2026-12-19: Nav order Today, Plan, Body, History, Library (Dave). Coach left the laptop menu (the top bar has "Ask coach"); the phone tabs keep it second.
