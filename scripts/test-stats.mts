@@ -1,6 +1,6 @@
 // Checks for History range math: npm run test:stats
 import assert from "node:assert/strict";
-import { activityTotals, TILE_SETS, windowFor, type Sess } from "../src/lib/stats.ts";
+import { activityTotals, orderGroups, TILE_SETS, windowFor, type Sess } from "../src/lib/stats.ts";
 import { addDays } from "../src/lib/rules.ts";
 
 let n = 0;
@@ -45,5 +45,9 @@ test("ski stats: tours keep the climb, resort days count runs and vert down", ()
   const resort = activityTotals("resort", sess, acts);
   assert.deepEqual([resort.sessions, resort.runs, resort.downFt, resort.topMph, resort.upFt], [1, 14, 6398, 43, 6519]);
   assert.equal(TILE_SETS.resort!.cells(resort).find((c) => c.label === "Runs")!.value, "14");
+});
+test("activity groups sit by family, most frequent first inside ski and on-foot, other last", () => {
+  assert.deepEqual(orderGroups({}), ["gym", "resort", "tour", "run", "hike", "bike", "swim", "other"]);
+  assert.deepEqual(orderGroups({ other: 50, tour: 9, resort: 3, hike: 8, run: 2, bike: 40 }), ["gym", "tour", "resort", "hike", "run", "bike", "swim", "other"]);
 });
 console.log(`${n} passed`);
