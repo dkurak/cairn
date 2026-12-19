@@ -553,6 +553,10 @@ details.more { display: grid; gap: 8px; }
 .legend li { display: inline-flex; align-items: center; gap: 6px; }
 .sw { width: 10px; height: 10px; border-radius: 3px; display: inline-block; flex: none; }
 .typerows { display: grid; }
+.trends { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 14px 18px; }
+.trend { display: grid; gap: 4px; align-content: start; min-width: 0; }
+.trend-row { display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; }
+.trend-row strong { font-size: 1.35rem; font-variant-numeric: tabular-nums; }
 .typerow { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(0, 1.4fr) auto; gap: 4px 12px; align-items: center; padding: 9px 0; border-top: 1px solid var(--line); }
 .typerow:first-child { border-top: none; }
 .typerow.famstart { border-top: 2px solid var(--muted); margin-top: 4px; } /* darker line between activity families */

@@ -1,7 +1,7 @@
 // Checks for History range math: npm run test:stats
 import assert from "node:assert/strict";
-import { activityTotals, orderGroups, TILE_SETS, windowFor, type Sess } from "../src/lib/stats.ts";
-import { addDays } from "../src/lib/rules.ts";
+import { activityTotals, orderGroups, TILE_SETS, trendOf, windowFor, type Sess } from "../src/lib/stats.ts";
+import { addDays, nextTourTarget } from "../src/lib/rules.ts";
 
 let n = 0;
 const test = (name: string, fn: () => void) => { fn(); n++; console.log("ok -", name); };
@@ -49,5 +49,19 @@ test("ski stats: tours keep the climb, resort days count runs and vert down", ()
 test("activity groups sit by family, most frequent first inside ski and on-foot, other last", () => {
   assert.deepEqual(orderGroups({}), ["gym", "resort", "tour", "run", "hike", "bike", "swim", "other"]);
   assert.deepEqual(orderGroups({ other: 50, tour: 9, resort: 3, hike: 8, run: 2, bike: 40 }), ["gym", "tour", "resort", "hike", "run", "bike", "swim", "other"]);
+});
+test("trend: recent half vs earlier half of finished buckets, current one left out", () => {
+  assert.equal(trendOf([1, 2, 3]), null);
+  assert.deepEqual(trendOf([2, 2, 4, 4, 0]), { pct: 100, dir: "up" });
+  assert.deepEqual(trendOf([4, 4, 2, 2, 9]), { pct: -50, dir: "down" });
+  assert.deepEqual(trendOf([3, 3, 3, 3, 3, 1]), { pct: 0, dir: "flat" });
+});
+test("next tour target follows the green-light rules", () => {
+  const t = (date: string, vert: number, during: number | null, am: number | null) => ({ id: date, date, kind: "tour", what: "Tour", vert_ft: vert, pain_during: during, pain_next_am: am } as any);
+  assert.deepEqual(nextTourTarget([]), { lo: 1000, hi: 1500, tone: "good" });
+  assert.deepEqual(nextTourTarget([t("2026-12-01", 2000, 1, 0)]), { lo: 2400, hi: 2500, tone: "good" });
+  assert.deepEqual(nextTourTarget([t("2026-12-01", 2000, 1, 2)]), { lo: 2000, hi: 2000, tone: "warn" });
+  assert.deepEqual(nextTourTarget([t("2026-12-01", 2000, 5, 0)]), { lo: 1000, hi: 1500, tone: "bad" });
+  assert.equal(nextTourTarget([t("2026-12-01", 2000, 1, null)]), null);
 });
 console.log(`${n} passed`);

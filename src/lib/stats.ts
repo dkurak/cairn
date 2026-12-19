@@ -75,7 +75,7 @@ export function groupOf(e: Pick<LogEntry, "kind" | "what" | "workout_id">, worko
 }
 
 /** One thing you did: a logged session, or a watch strength session on a day nothing was logged for it. */
-export type Sess = { id: string; date: string; what: string; group: GroupKey; vert: number; miles: number; fromWatch: boolean; entry?: LogEntry };
+export type Sess = { id: string; date: string; what: string; group: GroupKey; vert: number; miles: number; fromWatch: boolean; entry?: LogEntry; mins?: number };
 
 export type Window = {
   start: string;       // first day shown: never earlier than the first tracked day
@@ -140,19 +140,21 @@ export type Stats = {
   perDayGroups: Map<string, GroupKey[]>;
 };
 export type GroupRow = { key: GroupKey; label: string; color: string; family: FamilyKey; count: number; whats: { what: string; n: number }[]; pct: number; lastDate: string | null; daysAgo: number | null; vert: number; miles: number };
-export type Bucket = { start: string; label: string; counts: Partial<Record<GroupKey, number>>; total: number };
+export type Bucket = { start: string; label: string; counts: Partial<Record<GroupKey, number>>; total: number; mins: number; timed: number; vert: number; miles: number };
 
 const minsIn = (notes: string) => Number(/(\d+) min/.exec(notes)?.[1] ?? 0);
 const milesIn = (notes: string) => Number(/([\d.]+) mi\b/.exec(notes)?.[1] ?? 0);
 
 /** Every session, with watch-only gym sessions added for the days nothing gym-like was logged. */
 export function allSessions(data: AppData): Sess[] {
-  const out: Sess[] = data.log.filter(isSession).map((e) => ({ id: e.id, date: e.date, what: e.what, group: groupOf(e, data.workouts), vert: e.kind === "tour" ? e.vert_ft ?? 0 : 0, miles: milesIn(e.notes ?? ""), fromWatch: (e.notes ?? "").startsWith("Garmin"), entry: e }));
+  const byEntry = new Map((data.activities ?? []).filter((a) => a.log_entry_id).map((a) => [a.log_entry_id as string, a]));
+  // time: the linked watch activity, else "N min" in the notes
+  const out: Sess[] = data.log.filter(isSession).map((e) => { const a = byEntry.get(e.id); return { id: e.id, date: e.date, what: e.what, group: groupOf(e, data.workouts), vert: e.kind === "tour" ? e.vert_ft ?? 0 : 0, miles: milesIn(e.notes ?? ""), fromWatch: (e.notes ?? "").startsWith("Garmin"), entry: e, mins: a?.seconds ? a.seconds / 60 : minsIn(e.notes ?? "") }; });
   const gymDays = new Set(out.filter((x) => x.group === "gym").map((x) => x.date));
   for (const a of data.activities ?? []) {
     if (a.name !== "Strength" || a.log_entry_id || gymDays.has(a.date)) continue; // linked to a log entry: already counted
     gymDays.add(a.date); // two watch sessions on one day count once
-    out.push({ id: `act-${a.id}`, date: a.date, what: "Gym session", group: "gym", vert: 0, miles: 0, fromWatch: true });
+    out.push({ id: `act-${a.id}`, date: a.date, what: "Gym session", group: "gym", vert: 0, miles: 0, fromWatch: true, mins: a.seconds ? a.seconds / 60 : 0 });
   }
   return out;
 }
@@ -192,7 +194,6 @@ export function computeStats(data: AppData, range: RangeKey, today: string): Sta
   const tours = sessions.filter((e) => e.kind === "tour").sort((a, b) => (a.date < b.date ? 1 : -1));
   const counts = new Map<string, number>();
   for (const e of sessions) counts.set(categoryOf(e, workouts), (counts.get(categoryOf(e, workouts)) ?? 0) + 1);
-  void minsIn;
   const mix = [...counts.entries()].map(([cat, count]) => ({ cat, label: categoryLabel(cat), count })).sort((a, b) => b.count - a.count);
 
   // versatility: every session in the window (incl. watch gym), by type
@@ -201,12 +202,12 @@ export function computeStats(data: AppData, range: RangeKey, today: string): Sta
   const bucket: "week" | "month" = win.weeks > 13 && win.buckets > 14 ? "month" : "week";
   const keyOf = (d: string) => (bucket === "week" ? weekStart(d) : d.slice(0, 7) + "-01");
   const series: Bucket[] = [];
-  if (bucket === "week") for (let i = 0; i < win.buckets; i++) { const st = addDays(weekStart(win.start), 7 * i); series.push({ start: st, label: st, counts: {}, total: 0 }); }
+  if (bucket === "week") for (let i = 0; i < win.buckets; i++) { const st = addDays(weekStart(win.start), 7 * i); series.push({ start: st, label: st, counts: {}, total: 0, mins: 0, timed: 0, vert: 0, miles: 0 }); }
   else {
     const a = parse(win.start), b = parse(win.end);
-    for (let y = a.getFullYear(), m = a.getMonth(); y < b.getFullYear() || (y === b.getFullYear() && m <= b.getMonth()); m++) { if (m > 11) { m = 0; y++; } const st = `${y}-${String(m + 1).padStart(2, "0")}-01`; series.push({ start: st, label: st, counts: {}, total: 0 }); if (y === b.getFullYear() && m === b.getMonth()) break; }
+    for (let y = a.getFullYear(), m = a.getMonth(); y < b.getFullYear() || (y === b.getFullYear() && m <= b.getMonth()); m++) { if (m > 11) { m = 0; y++; } const st = `${y}-${String(m + 1).padStart(2, "0")}-01`; series.push({ start: st, label: st, counts: {}, total: 0, mins: 0, timed: 0, vert: 0, miles: 0 }); if (y === b.getFullYear() && m === b.getMonth()) break; }
   }
-  for (const x of sess) { const b = series.find((r) => r.start === keyOf(x.date)); if (b) { b.counts[x.group] = (b.counts[x.group] ?? 0) + 1; b.total++; } }
+  for (const x of sess) { const b = series.find((r) => r.start === keyOf(x.date)); if (b) { b.counts[x.group] = (b.counts[x.group] ?? 0) + 1; b.total++; b.vert += x.vert; b.miles += x.miles; if (x.mins) { b.mins += x.mins; b.timed++; } } }
   const lastBy = new Map<GroupKey, string>();
   for (const x of everything) if (x.date <= today && (lastBy.get(x.group) ?? "") < x.date) lastBy.set(x.group, x.date);
   const total = sess.length;
@@ -309,3 +310,16 @@ export const TILE_SETS: Partial<Record<GroupKey, { unit: string; cells: (t: Acti
     ],
   },
 };
+
+/** Recent half vs the earlier half of the finished buckets (the current one is still filling in, so it's left out). */
+export function trendOf(values: number[]): { pct: number; dir: "up" | "down" | "flat"; fromZero?: boolean } | null {
+  const done = values.slice(0, -1);
+  if (done.length < 4) return null;
+  const half = Math.floor(done.length / 2);
+  const avg = (a: number[]) => a.reduce((s, v) => s + v, 0) / a.length;
+  const a = avg(done.slice(0, done.length - half)), b = avg(done.slice(-half));
+  if (!a && !b) return null;
+  if (!a) return { pct: 100, dir: "up", fromZero: true };
+  const pct = Math.round(((b - a) / a) * 100);
+  return { pct, dir: Math.abs(pct) < 10 ? "flat" : pct > 0 ? "up" : "down" };
+}
