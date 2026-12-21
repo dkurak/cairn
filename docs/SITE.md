@@ -68,7 +68,7 @@ Same layout for past, today and future; only the contents change. Future days gr
 | Tile | Component | Shown |
 |---|---|---|
 | Header: ‹ day ›, Back to today, Ask coach | `DayView` | always |
-| Day strip (7 tiles centred on the selected day; rest = dashed grey, tour = accent, selected = filled; a day with several sessions lists them all, "✓ Resort+EZ4") | `DayView` | always |
+| Day strip (7 tiles centred on the selected day; rest = dashed grey, tour = accent, selected = filled; a day with several sessions lists them all, "✓ Resort+EZ4"; days ahead show the plan item written for that day - `placeItems`, a free day shows "-") | `DayView` | always |
 | Up next (calm-down / plan item / no plan / week done) | `DayView` | today |
 | Done card (what was logged, rundown) | `DayView` | past days |
 | Planned card (disabled Done / Skip, rundown) | `DayView` | future days |
@@ -252,6 +252,8 @@ Still open:
 - 2026-12-07: The intro ends with a starter set of new workouts designed for the person (not just library reuse), bundled into the program card.
 - 2026-12-07: People (migration 0015): admin invite on Profile (`People`, `/api/people`, one-time sign-in link, note for their coach); coach intro interview for someone new (Today "Meet your coach", intro starters, `save_intro`, `IntroCard` on Profile); workout sets (`lib/sets.ts`, `SetsCard`, Library shows your sets, `set_library_sets`, admin `propose_workout` shared + set, set on the workout page). Tests: `npm run test:sets`.
 - 2026-12-02: Coach pane: fixed text running off the right edge (long suggestion pills widened the pane's column); the message box grows as you type (`AutoTextarea`, also in Coach topics; Enter sends on a computer, new line on a phone) and keeps a half-typed message across reloads; after 8 hours of quiet (1 hour when a button brings a new subject) the coach opens a fresh chat with a one-tap "Continue" link to the last one.
+- 2026-12-02: Watch import: activities saved by an earlier import that still match nothing (gym, overland) count as "already in", so a re-run only lists what is new.
+- 2026-12-03: Today/day pages: days ahead follow the plan's day labels (`placeItems` / `labelDate` in `lib/rules.ts`) instead of one item per day from tomorrow, so "Sat 12/5 Resort" sits on Saturday. When Up next is written for a later day, Today shows "Free day - Up next Saturday: ..." with "Do it today instead". A weekday more than 2 days off is a missed day and the plan just moves on.
 - 2026-12-07: History's top strip follows the range: Last 7 days (4 weeks), Last 13 weeks (Quarter), Last 12 months (Year and Max).
 - 2026-12-07: History top strip: week and month columns are shaded by days with a workout (out of 7 / the month's days) instead of dots.
 - 2026-12-08: Plan page: the week card is "This week" (aside "Program wk 3 · 1 of 7 done") instead of the old prototype counter ("Week 1", `state.week`), and the Programs card's phase bar is no longer a set of links (tapping a phase jumped to another page); "See the whole program" is the way in. Today's "Week N done" is "This week's plan done".
