@@ -100,7 +100,7 @@ export function TripBanner() {
       <strong>{t.place || "Your trip"} · until {shortDate(t.end_date)}</strong>
       <span>Your trip has started ({gearLabel(t)}). Switch to travel mode for hotel-room workouts?</span>
       <div className="row">
-        <button className="primary" onClick={() => void run(() => setTravel(sb, data.state, true, { gear: t.gear, jog: t.jog, returns: t.end_date }))}>Switch to travel mode</button>
+        <button className="primary" onClick={() => void run(() => setTravel(sb, data.state, true, { gear: t.gear, jog: t.jog, returns: t.end_date }, { workouts: data.workouts }))}>Switch to travel mode</button>
         <button onClick={dismiss}>Not now</button>
       </div>
     </div>

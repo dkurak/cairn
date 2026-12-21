@@ -167,6 +167,7 @@ Copy the watch's `GARMIN/Activity/*.fit` (or a Garmin export) into `data/garmin-
 ## 7. UI conventions
 - Page: `.page` > `PageHeader` (h1, the page's control, and the coach button) > `.two` columns of `.stack`s of `SectionCard`s. A few cards stay hand-written because their header is special (the Up next card, quick check-in, recap, stat tiles, login).
 - Styling: no one-off `style={{...}}`. Use the utility classes in `globals.css` (`m0`, `muted`, `small`, `nowrap`, `gap-6`, `self-start`, `between`, `strike`, `tbl`, `textinput`, ...) or a named component class. Inline style is only for computed values (bar widths, `flex-grow` by weeks, tooltip position); there are 7 today.
+- Scrolling on phones (< 900px): the page scrolls inside `.shell-body`, never the window, so the bottom tabs can't drift up on iOS home-screen apps. Use `pageScrollTop()` / `scrollPageTop()` (`lib/scroll.ts`) instead of `window.scrollY` / `window.scrollTo`. Laptop keeps window scrolling.
 - Small labels: `PainChip` / `FeelPill` / `VertPill` show a **value**; `Tag` shows a **label** (category, status).
 - Pain colours: 0-3 green, 4-6 amber, 7-10 red (`painClass`). Feel: Rough red, OK grey, Good green, Great solid green.
 - Rest days are grey and dashed; tours use the accent colour; days before tracking began are faded.
@@ -271,3 +272,5 @@ Still open:
 - 2026-12-19: Body rework: range picker (Week/Month/Quarter/Year/Max), pain and fatigue charts follow it, "How you've felt" calendar heat map, "When pain rises" (`lib/bodyTrends.ts`, `PainRises.tsx`), day-by-day rows moved to a "Daily numbers" table at the bottom (Fatigue card lost its 14-day list). Calendar heat maps share `DayGrid`. Tests: `npm run test:body`.
 - 2026-12-19: Nav order Today, Plan, Body, History, Library (Dave). Coach left the laptop menu (the top bar has "Ask coach"); the phone tabs keep it second.
 - 2026-12-19: Usage tracking: page views (time on screen) and taps per card go to `usage_events` (migration 0020, `lib/usage.ts`, `Usage.tsx` in `Shell`); Profile shows "How you use Cairn" so unused screens and tiles can be cut. Tests: `npm run test:usage`.
+- 2026-12-21: Phones: the page scrolls inside the shell (`lib/scroll.ts`), and the window is put back if iOS leaves it nudged after the keyboard closes, so the bottom tabs stay at the bottom (Dave: they slid into the middle and blocked taps).
+- 2026-12-21: A new trip (not a resume within 3 days) replaces a travel plan written for an earlier trip with the hotel set TRV1 > TRV2 > TRV1 > TRV3 (`standardTravelSet` in `lib/actions.ts`), so Today and the coach don't bring back the last trip's dated days; a travel plan saved since the last trip ended is kept. The coach's travel guidance: plan from today, don't repeat what's logged this week.

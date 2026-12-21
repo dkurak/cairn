@@ -132,6 +132,12 @@ textarea { min-height: 64px; resize: vertical; }
 
 /* ---------- app shell ---------- */
 .shell-body { min-height: 100dvh; }
+/* phones: the page scrolls inside the shell, never the window, so the bottom tabs stay put (iOS home-screen apps
+   drift fixed bars when the document scrolls or after the keyboard closes). Laptop keeps window scrolling. */
+@media (max-width: 899px) {
+  html:has(.shell-body), html:has(.shell-body) body { height: 100%; overflow: hidden; }
+  .shell-body { height: 100dvh; overflow-y: auto; overscroll-behavior-y: contain; -webkit-overflow-scrolling: touch; }
+}
 .topbar { position: sticky; top: 0; z-index: 5; background: var(--bg); border-bottom: 1px solid var(--line); display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 10px 16px; }
 .brand { font-family: var(--font-display); font-size: 1.5rem; font-weight: 700; letter-spacing: .01em; }
 .topbar .right { display: flex; align-items: center; gap: 8px; }

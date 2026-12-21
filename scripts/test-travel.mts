@@ -1,6 +1,6 @@
 // Checks for travel on/off continuity and "logging what's up next counts": npm run test:travel
 import assert from "node:assert/strict";
-import { canResumeTravel, creditUpNext, restartTravelSet, setTravel } from "../src/lib/actions.ts";
+import { canResumeTravel, creditUpNext, restartTravelSet, setTravel, standardTravelSet } from "../src/lib/actions.ts";
 import { todayISO, addDays, upNext, planCatchUp, matchAhead, dayFits, placeItems, waitingFor, labelDate } from "../src/lib/rules.ts";
 import { weekToStart } from "../src/lib/programWeeks.ts";
 
@@ -185,4 +185,29 @@ await test("days ahead follow the plan's day labels, not a count from tomorrow",
   assert.deepEqual([...shifted.entries()].map(([d, it]) => [d, it.key]), [["2026-11-25", "h1"], ["2026-11-26", "h2"]]);
   assert.equal(labelDate({ ...home[0], day: "Sat 1/2" }, "2026-12-20"), "2027-01-02");
 });
+// a new trip: the last trip's dated travel plan gives way to the hotel set (Dave, Dec 20: Today and the coach showed the Dec 2 trip again)
+{
+  const lib = [{ id: "w1", name: "TRV1 Hotel Hip", owner_id: null }, { id: "w2", name: "TRV2 Rings", owner_id: null }, { id: "w3", name: "TRV3 Hotel Upper", owner_id: null }];
+  const tripDb = (updated_at: string, ended?: string) => {
+    const db: any = { state: { user_id: "u", phase: "build", travel: false, active_travel_plan_id: "tp", done: { r1: "x" }, travel_done: { p1: "x" }, travel_info: ended ? { ended } : {}, week: 1 }, plan: { id: "tp", updated_at, items: trip } };
+    db.from = (t: string) => t === "plans"
+      ? { select: () => ({ eq: () => ({ maybeSingle: async () => ({ data: db.plan, error: null }) }) }), update: (patch: any) => ({ eq: async () => { Object.assign(db.plan, patch); return { error: null }; } }) }
+      : { update: (patch: any) => ({ eq: async () => { Object.assign(db.state, patch); return { error: null }; } }) };
+    return db;
+  };
+  await test("a new trip starts on the hotel set, not the last trip's dated plan; home progress kept", async () => {
+    assert.deepEqual(standardTravelSet(lib).map((i) => i.title), ["TRV1 Hotel Hip", "TRV2 Rings", "TRV1 Hotel Hip", "TRV3 Hotel Upper"]);
+    const db = tripDb("2026-12-02T18:00:00Z", "2026-12-06");
+    await setTravel(db, { ...db.state }, true, { gear: "bodyweight" }, { workouts: lib });
+    assert.equal(db.plan.items[0].title, "TRV1 Hotel Hip");
+    assert.equal(db.plan.items.length, 4);
+    assert.deepEqual(db.state.travel_done, {});
+    assert.deepEqual(db.state.done, { r1: "x" });
+  });
+  await test("a travel plan saved for this trip (after the last one ended) is kept", async () => {
+    const db = tripDb(today + "T08:00:00Z", addDays(today, -10));
+    await setTravel(db, { ...db.state }, true, {}, { workouts: lib });
+    assert.equal(db.plan.items, trip);
+  });
+}
 console.log(`${n} passed`);

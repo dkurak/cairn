@@ -1,5 +1,6 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
+import { pageScrollTop } from "@/lib/scroll";
 
 const TRIGGER = 70; // px of (damped) pull that triggers a refresh
 const MAX = 110;
@@ -22,13 +23,13 @@ export default function PullToRefresh() {
     const set = (v: number) => { pullRef.current = v; setPull(v); };
 
     const onStart = (e: TouchEvent) => {
-      if (busy || window.scrollY > 0 || e.touches.length !== 1 || skip(e.target)) { start.current = null; return; }
+      if (busy || pageScrollTop() > 0 || e.touches.length !== 1 || skip(e.target)) { start.current = null; return; }
       start.current = e.touches[0].clientY;
     };
     const onMove = (e: TouchEvent) => {
       if (start.current == null) return;
       const dy = e.touches[0].clientY - start.current;
-      if (dy <= 0 || window.scrollY > 0) { if (pullRef.current) set(0); return; }
+      if (dy <= 0 || pageScrollTop() > 0) { if (pullRef.current) set(0); return; }
       e.preventDefault(); // hold the page still while pulling
       set(Math.min(MAX, dy * 0.5));
     };

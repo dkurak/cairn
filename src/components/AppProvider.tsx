@@ -173,7 +173,7 @@ export default function AppProvider({ initial, children }: { initial: AppData; c
   }), [data, run, sb, uid]);
 
   async function startTravel(info: TravelInfo) {
-    const ok = await run(() => setTravel(sb, data.state, true, info));
+    const ok = await run(() => setTravel(sb, data.state, true, info, { workouts: data.workouts }));
     setTravelSheet(false);
     if (!ok) return;
     const gear = info.gear === "gym" ? "a hotel gym" : "bodyweight only (no gym)";

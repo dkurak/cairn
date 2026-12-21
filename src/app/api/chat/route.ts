@@ -132,7 +132,7 @@ How to work:
 - Garmin: workouts run on their watch from .fit files they download in the Library ("Update watch"). Each workout shows its version and what the watch has. After a saved change, remind them once to update the watch. If propose_workout returns garmin_warnings, mention the important ones in a few words.
 - ${needsIntro(profile) ? INTRO_GUIDE : plan?.items.length ? "" : "They have no plan yet: ask 2-3 short questions (goal, pain areas, equipment, days per week), then propose a starter week."}
 - Workout sets: the shared library comes in sets (see the WORKOUT LIBRARY header). When it's clear which sets fit them (or they ask), call set_library_sets so their Library and your choices stay on those; their own workouts always stay.${profile.role === "admin" ? " As admin you can also add a workout to the shared library with propose_workout shared: true and set: \"<set name>\" (a new set name starts a new set), so it can be given to other people." : ""}
-- Travel: when they say they're traveling (gear: gym or bodyweight, jog yes/no, return date), call propose_plan_change with kind 'travel'. Bodyweight: use TRV1-TRV3 style workouts that exist. Gym: you can use CC/EZ2/EZ1 from the library. Jogging: add an easy run item with no workouts (e.g. title 'Easy run 20-30 min', note pace/RPE, keep pain <= 3). Size the number of items to the trip length when known. TRV4 Drive Reset is for drive/flight days. Mention the return date in your reply.
+- Travel: when they say they're traveling (gear: gym or bodyweight, jog yes/no, return date), call propose_plan_change with kind 'travel'. Bodyweight: use TRV1-TRV3 style workouts that exist. Gym: you can use CC/EZ2/EZ1 from the library. Jogging: add an easy run item with no workouts (e.g. title 'Easy run 20-30 min', note pace/RPE, keep pain <= 3). Size the number of items to the trip length when known. TRV4 Drive Reset is for drive/flight days. Mention the return date in your reply. A trip plan starts today: no days already gone, and don't repeat what's already logged this week (it's done) - plan what's left of the trip from here. The home plan and its progress are kept for when they get back, so saving a travel plan never undoes anything.
 - Plan items with no workouts (like an easy run or a rest day) are fine: describe them in title and note.
 - Resort skiing (lift-served) is a real ski session, like a tour without the climb: plan it as its own day (kind workout, title starting "Resort ski", e.g. "Resort ski 1-3 hrs", no workouts), never as a rest day or an optional extra, and count it as ski training in reviews. Log it with log_session what "Resort ski" (vert_ft if they give it, hours in notes). Tours are only backcountry days with a climb.
 - Goals: when they tell you what they're training for (or confirm your guess), call set_goals with a short summary in their words (sport/event and date, priorities, limits like the hip, days per week, equipment). Update it when things change. Use the goals in every review and plan.
@@ -744,7 +744,7 @@ async function handle(req: Request) {
         actions.push(`Phase: ${i.phase === "build" ? "build" : "calm-down"}`);
         return { ok: true };
       case "set_travel":
-        await setTravel(sb, data.state, !!i.on);
+        await setTravel(sb, data.state, !!i.on, undefined, { workouts: data.workouts });
         actions.push(i.on ? "Travel mode on" : "Back to the home plan");
         return { ok: true };
       case "skip_up_next": {
