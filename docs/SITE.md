@@ -68,7 +68,7 @@ Same layout for past, today and future; only the contents change. Future days gr
 | Tile | Component | Shown |
 |---|---|---|
 | Header: ‹ day ›, Back to today, Ask coach | `DayView` | always |
-| Day strip (7 tiles centred on the selected day; rest = dashed grey, tour = accent, selected = filled; a day with several sessions lists them all, "✓ Resort+EZ4") | `DayView` | always |
+| Day strip (7 tiles centred on the selected day; rest = dashed grey, tour = accent, selected = filled; a day with several sessions lists them all, "✓ Resort+EZ4"; days ahead show the plan item written for that day - `placeItems`, a free day shows "-") | `DayView` | always |
 | Up next (calm-down / plan item / no plan / week done) | `DayView` | today |
 | Done card (what was logged, rundown) | `DayView` | past days |
 | Planned card (disabled Done / Skip, rundown) | `DayView` | future days |
@@ -167,6 +167,7 @@ Copy the watch's `GARMIN/Activity/*.fit` (or a Garmin export) into `data/garmin-
 ## 7. UI conventions
 - Page: `.page` > `PageHeader` (h1, the page's control, and the coach button) > `.two` columns of `.stack`s of `SectionCard`s. A few cards stay hand-written because their header is special (the Up next card, quick check-in, recap, stat tiles, login).
 - Styling: no one-off `style={{...}}`. Use the utility classes in `globals.css` (`m0`, `muted`, `small`, `nowrap`, `gap-6`, `self-start`, `between`, `strike`, `tbl`, `textinput`, ...) or a named component class. Inline style is only for computed values (bar widths, `flex-grow` by weeks, tooltip position); there are 7 today.
+- Scrolling on phones (< 900px): the page scrolls inside `.shell-body`, never the window, so the bottom tabs can't drift up on iOS home-screen apps. Use `pageScrollTop()` / `scrollPageTop()` (`lib/scroll.ts`) instead of `window.scrollY` / `window.scrollTo`. Laptop keeps window scrolling.
 - Small labels: `PainChip` / `FeelPill` / `VertPill` show a **value**; `Tag` shows a **label** (category, status).
 - Pain colours: 0-3 green, 4-6 amber, 7-10 red (`painClass`). Feel: Rough red, OK grey, Good green, Great solid green.
 - Rest days are grey and dashed; tours use the accent colour; days before tracking began are faded.
@@ -252,6 +253,8 @@ Still open:
 - 2026-12-07: The intro ends with a starter set of new workouts designed for the person (not just library reuse), bundled into the program card.
 - 2026-12-07: People (migration 0015): admin invite on Profile (`People`, `/api/people`, one-time sign-in link, note for their coach); coach intro interview for someone new (Today "Meet your coach", intro starters, `save_intro`, `IntroCard` on Profile); workout sets (`lib/sets.ts`, `SetsCard`, Library shows your sets, `set_library_sets`, admin `propose_workout` shared + set, set on the workout page). Tests: `npm run test:sets`.
 - 2026-12-02: Coach pane: fixed text running off the right edge (long suggestion pills widened the pane's column); the message box grows as you type (`AutoTextarea`, also in Coach topics; Enter sends on a computer, new line on a phone) and keeps a half-typed message across reloads; after 8 hours of quiet (1 hour when a button brings a new subject) the coach opens a fresh chat with a one-tap "Continue" link to the last one.
+- 2026-12-02: Watch import: activities saved by an earlier import that still match nothing (gym, overland) count as "already in", so a re-run only lists what is new.
+- 2026-12-03: Today/day pages: days ahead follow the plan's day labels (`placeItems` / `labelDate` in `lib/rules.ts`) instead of one item per day from tomorrow, so "Sat 12/5 Resort" sits on Saturday. When Up next is written for a later day, Today shows "Free day - Up next Saturday: ..." with "Do it today instead". A weekday more than 2 days off is a missed day and the plan just moves on.
 - 2026-12-07: History's top strip follows the range: Last 7 days (4 weeks), Last 13 weeks (Quarter), Last 12 months (Year and Max).
 - 2026-12-07: History top strip: week and month columns are shaded by days with a workout (out of 7 / the month's days) instead of dots.
 - 2026-12-08: Plan page: the week card is "This week" (aside "Program wk 3 · 1 of 7 done") instead of the old prototype counter ("Week 1", `state.week`), and the Programs card's phase bar is no longer a set of links (tapping a phase jumped to another page); "See the whole program" is the way in. Today's "Week N done" is "This week's plan done".
@@ -269,3 +272,5 @@ Still open:
 - 2026-12-19: Body rework: range picker (Week/Month/Quarter/Year/Max), pain and fatigue charts follow it, "How you've felt" calendar heat map, "When pain rises" (`lib/bodyTrends.ts`, `PainRises.tsx`), day-by-day rows moved to a "Daily numbers" table at the bottom (Fatigue card lost its 14-day list). Calendar heat maps share `DayGrid`. Tests: `npm run test:body`.
 - 2026-12-19: Nav order Today, Plan, Body, History, Library (Dave). Coach left the laptop menu (the top bar has "Ask coach"); the phone tabs keep it second.
 - 2026-12-19: Usage tracking: page views (time on screen) and taps per card go to `usage_events` (migration 0020, `lib/usage.ts`, `Usage.tsx` in `Shell`); Profile shows "How you use Cairn" so unused screens and tiles can be cut. Tests: `npm run test:usage`.
+- 2026-12-21: Phones: the page scrolls inside the shell (`lib/scroll.ts`), and the window is put back if iOS leaves it nudged after the keyboard closes, so the bottom tabs stay at the bottom (Dave: they slid into the middle and blocked taps).
+- 2026-12-21: A new trip (not a resume within 3 days) replaces a travel plan written for an earlier trip with the hotel set TRV1 > TRV2 > TRV1 > TRV3 (`standardTravelSet` in `lib/actions.ts`), so Today and the coach don't bring back the last trip's dated days; a travel plan saved since the last trip ended is kept. The coach's travel guidance: plan from today, don't repeat what's logged this week.

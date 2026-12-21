@@ -218,17 +218,39 @@ const daysBetween = (a: string, b: string) => Math.round((+new Date(b + "T12:00:
 export const canResumeTravel = (s: PlanState, today = todayISO()) =>
   !s.travel && !!s.travel_info?.ended && daysBetween(s.travel_info.ended, today) <= TRAVEL_RESUME_DAYS;
 
+/** The plain hotel set from the library (TRV1 > TRV2 > TRV1 > TRV3): what a new trip starts on until the coach tailors it. */
+export function standardTravelSet(workouts: Pick<Workout, "id" | "name" | "owner_id">[]): PlanItem[] {
+  const find = (code: string) => workouts.find((w) => !w.owner_id && w.name.startsWith(code + " ")) ?? workouts.find((w) => w.name.startsWith(code + " "));
+  const order: [string, string][] = [["TRV1", "Hip rehab, no gym needed."], ["TRV2", "Full body, bodyweight. Hotel gym? A CC or EZ2 works too."], ["TRV1", "Second hip session of the trip."], ["TRV3", "Legs off. Hotel gym? EZ1 works too."]];
+  return order.flatMap(([code, note], i) => {
+    const w = find(code);
+    return w ? [{ key: `t${i + 1}`, day: "Hotel", title: w.name, workout_ids: [w.id], kind: "workout" as const, note: `${note} Keep the hip at 3/10 or less.` }] : [];
+  });
+}
+
 /**
  * Travel on/off. Going home keeps the travel set's progress and remembers the day. Going back to traveling
- * continues that trip if it was recent (or `fresh: false`), otherwise starts the set over.
+ * continues that trip if it was recent (or `fresh: false`), otherwise starts the set over. A new trip also drops a
+ * travel plan written for an earlier trip (its days are gone) for the plain hotel set, so neither Today nor the coach
+ * picks the old trip back up; a travel plan saved for this trip (since the last one ended) is kept.
  */
-export function setTravel(sb: SupabaseClient, s: PlanState, on: boolean, info?: TravelInfo, opts: { fresh?: boolean } = {}) {
+export async function setTravel(sb: SupabaseClient, s: PlanState, on: boolean, info?: TravelInfo, opts: { fresh?: boolean; workouts?: Pick<Workout, "id" | "name" | "owner_id">[] } = {}) {
   const today = todayISO();
   const prev = s.travel_info ?? {};
   if (!on) return patchState(sb, s.user_id, { travel: false, ...(s.travel ? { travel_info: { ...prev, ended: today } } : {}) });
   if (s.travel) return patchState(sb, s.user_id, info ? { travel_info: { ...prev, ...info } } : {}); // edit the current trip
   const fresh = opts.fresh ?? !canResumeTravel(s, today);
   const { ended: _, ...kept } = prev;
+  if (fresh && s.active_travel_plan_id && opts.workouts) {
+    const { data: plan } = await sb.from("plans").select("id, updated_at").eq("id", s.active_travel_plan_id).maybeSingle();
+    const saved = (plan?.updated_at ?? "").slice(0, 10);
+    const stale = !!plan && (prev.ended ? saved <= prev.ended : saved < addDays(today, -2));
+    const set = standardTravelSet(opts.workouts);
+    if (stale && set.length) {
+      const { error } = await sb.from("plans").update({ items: set }).eq("id", s.active_travel_plan_id);
+      if (error) throw error;
+    }
+  }
   return patchState(sb, s.user_id, fresh
     ? { travel: true, travel_done: {}, travel_info: { ...(info ?? {}), started: today } }
     : { travel: true, travel_info: { ...kept, ...(info ?? {}) } });

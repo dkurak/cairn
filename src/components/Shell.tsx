@@ -7,6 +7,7 @@ import Logo from "./Logo";
 import { setTravel } from "@/lib/actions";
 import { optTravel } from "@/lib/optimistic";
 import PullToRefresh from "./PullToRefresh";
+import { scrollPageTop } from "@/lib/scroll";
 import { useUsageTracking } from "./Usage";
 
 const ICONS: Record<string, React.ReactNode> = {
@@ -41,7 +42,7 @@ export default function Shell({ children }: { children: React.ReactNode }) {
   const lastPage = useRef<string | null>(null);
   useEffect(() => {
     const page = path.replace(/\/week\/\d+$/, "");
-    if (lastPage.current !== null && lastPage.current !== page && !window.location.hash) window.scrollTo(0, 0);
+    if (lastPage.current !== null && lastPage.current !== page && !window.location.hash) scrollPageTop();
     lastPage.current = page;
   }, [path]);
   const active = (href: string) => (href === "/" ? path === "/" : path.startsWith(href));
@@ -49,6 +50,21 @@ export default function Shell({ children }: { children: React.ReactNode }) {
 
   // the menu pushes the page (like the coach pane) and stays open while you navigate; remember the choice
   useEffect(() => { try { setMenu(localStorage.getItem("cairn.menu") === "1"); } catch { /* ignore */ } }, []);
+  // phones: the window itself never scrolls (the shell does). iOS can leave it nudged after the keyboard closes,
+  // which floats the bottom tabs mid-screen - put it back once the keyboard is down.
+  useEffect(() => {
+    const vv = window.visualViewport;
+    const fix = () => {
+      if (window.innerWidth >= 900 || window.scrollY === 0) return;
+      if (vv && vv.height < window.innerHeight - 80) return; // keyboard still up
+      window.scrollTo(0, 0);
+    };
+    vv?.addEventListener("resize", fix);
+    window.addEventListener("scroll", fix, { passive: true });
+    const later = () => setTimeout(fix, 300);
+    document.addEventListener("focusout", later);
+    return () => { vv?.removeEventListener("resize", fix); window.removeEventListener("scroll", fix); document.removeEventListener("focusout", later); };
+  }, []);
   const toggleMenu = (open: boolean) => { setMenu(open); try { localStorage.setItem("cairn.menu", open ? "1" : "0"); } catch { /* ignore */ } };
   useEffect(() => {
     const h = (e: KeyboardEvent) => { if (e.key === "Escape" && !coachOpen) toggleMenu(false); };
