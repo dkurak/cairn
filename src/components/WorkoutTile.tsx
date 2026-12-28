@@ -64,7 +64,7 @@ export default function WorkoutTile({ w, variant = "row", open = false, onToggle
     );
   }
   return (
-    <li className="wrow">
+    <li className="lrow">
       <button className="rowbtn" aria-expanded={open} onClick={onToggle}>
         <span className="stack0">
           <strong>{w.name}{w.owner_id ? " (yours)" : ""}</strong>

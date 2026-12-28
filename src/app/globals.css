@@ -394,7 +394,7 @@ button.danger { color: var(--bad); border-color: var(--bad-bg); background: var(
 
 /* ---------- workout tiles ---------- */
 .search { font: inherit; color: var(--ink); background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; width: 100%; }
-.wrow { display: grid; }
+.list li.lrow { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0; padding: 0; }
 .tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 10px; }
 .wtile { display: grid; gap: 6px; align-content: start; padding: 12px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); color: var(--ink); text-decoration: none; }
 .wtile:hover, .wtile:focus-visible { border-color: var(--accent); }
