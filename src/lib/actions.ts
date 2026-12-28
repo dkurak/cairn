@@ -3,6 +3,7 @@ import type { AppData, EntryKind, Feel, Intro, Workout, LogEntry, Phase, PlanIte
 import { FEELS, INTRO_FIELDS } from "./types";
 import { RESORT, activePlan, addDays, doneMap, matchAhead, nextInCycle, planOf, primaryArea, todayISO, upNext } from "./rules";
 import { programPosition } from "./programs";
+import { mergedIntro, type QuickAnswers } from "./quickIntro";
 import { storedWeek } from "./programWeeks";
 
 // All mutations live here so the browser (UI) and the server (chat tools) behave the same.
@@ -286,9 +287,16 @@ const PEOPLE_MISSING = "This needs a database update (migration 0015) first.";
 
 /** Save what the intro interview learned (merged into what's there). `done` marks the interview finished. */
 export async function saveIntro(sb: SupabaseClient, userId: string, intro: Intro, prev: Intro = {}, done = true) {
-  const clean: Intro = { ...prev };
+  const clean: Intro = { ...prev, ...(intro.quick ? { quick: intro.quick } : {}) };
   for (const k of INTRO_FIELDS) if (typeof intro[k] === "string") clean[k] = intro[k]!.trim().slice(0, 600);
   const { error } = await sb.from("profiles").update({ intro: clean, ...(done ? { onboarded_at: new Date().toISOString() } : {}) }).eq("id", userId);
+  if (error) throw new Error(/intro|onboarded_at/.test(error.message) ? PEOPLE_MISSING : error.message);
+}
+
+/** Save the quick intro form: answers merged into what they told the coach. `firstTime` marks the intro done. */
+export async function saveQuickIntro(sb: SupabaseClient, userId: string, prev: Intro, answers: QuickAnswers, firstTime: boolean) {
+  const now = new Date().toISOString();
+  const { error } = await sb.from("profiles").update({ intro: mergedIntro(prev, answers, now), ...(firstTime ? { onboarded_at: now } : {}) }).eq("id", userId);
   if (error) throw new Error(/intro|onboarded_at/.test(error.message) ? PEOPLE_MISSING : error.message);
 }
 

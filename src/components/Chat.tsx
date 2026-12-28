@@ -30,7 +30,8 @@ const STARTERS: { label: string; text: string; send: boolean }[] = [
   { label: "My goals", text: "I want to talk about my goals.", send: true },
 ];
 // someone new: the intro interview first
-const INTRO_STARTERS = [{ label: "Start my intro", text: "Hi! I'm new - let's do my intro interview." }, { label: "Skip it - just help me plan", text: "I'd rather skip the intro - just help me plan a week." }];
+// "Quick start" opens the tap-to-answer form instead of sending
+const INTRO_STARTERS = [{ label: "Quick start (a few taps)", text: "" }, { label: "Chat instead", text: "Hi! I'm new - let's do my intro interview." }, { label: "Skip it - just help me plan", text: "I'd rather skip the intro - just help me plan a week." }];
 
 // After this long without a message the coach opens on a fresh chat (the old one is one tap away).
 const STALE_MS = 8 * 3600_000;
@@ -39,7 +40,7 @@ const NEW_SUBJECT_MS = 3600_000;
 const olderThan = (iso: string | undefined, ms: number) => !!iso && Date.now() - +new Date(iso) > ms;
 
 export default function Chat() {
-  const { data, sb, uid, outbox, clearOutbox, saveProposal, coachOpen, setCoachOpen } = useApp();
+  const { data, sb, uid, outbox, clearOutbox, saveProposal, coachOpen, setCoachOpen, openIntro } = useApp();
   const [rows, setRows] = useState<CoachRow[]>([]);
   const [loaded, setLoaded] = useState(false);
   const [text, setText] = useState("");
@@ -292,7 +293,7 @@ export default function Chat() {
       <div className={`starters${hints.length ? " hinting" : ""}`} role="group" aria-label="Ask the coach">
         {hints.map((h) => <button key={h} type="button" className="hint" disabled={busy} onClick={() => void send(h)} title="Tap to ask">{h}</button>)}
         {!hints.length && (needsIntro(data.profile) ? INTRO_STARTERS : STARTERS).map((st) => (
-          <button key={st.label} type="button" disabled={busy} onClick={() => void send(st.text)}>{st.label}</button>
+          <button key={st.label} type="button" disabled={busy} onClick={() => (st.text ? void send(st.text) : openIntro("start"))}>{st.label}</button>
         ))}
       </div>
       {prefix && <div className="prefix"><span>{prefix.trim().replace(/:$/, "")}</span><button type="button" className="link" onClick={() => setPrefix("")} aria-label="Remove topic">✕</button></div>}

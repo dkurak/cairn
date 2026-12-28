@@ -8,7 +8,7 @@ import { INTRO_FIELDS, INTRO_LABELS, type Intro } from "@/lib/types";
 
 /** Profile: what the coach's intro interview learned, editable, with a way to redo it. */
 export function IntroCard() {
-  const { sb, uid, data, run, askCoach } = useApp();
+  const { sb, uid, data, run, openIntro } = useApp();
   const p = data.profile;
   const [intro, setIntro] = useState<Intro>(p.intro ?? {});
   const [saved, setSaved] = useState("");
@@ -24,11 +24,11 @@ export function IntroCard() {
   return (
     <SectionCard title="What your coach knows" onSubmit={save}>
       <span className="note">
-        {empty ? "Nothing yet - the coach learns this in a short intro chat." : "From your intro chat with the coach. Change anything that's off; the coach reads it every time."}
+        {empty ? "Nothing yet - a few taps tell the coach about you, then it builds a starter week." : "From your intro with the coach. Change anything that's off; the coach reads it every time."}
       </span>
       <div className="row">
-        <button type="button" className={empty ? "primary" : ""} onClick={() => askCoach(empty ? "Hi! Let's do my intro interview." : "Can we redo my intro? Some things have changed.")}>
-          {empty ? "Start the intro with the coach" : "Redo it with the coach"}
+        <button type="button" className={empty ? "primary" : ""} onClick={() => openIntro(p.onboarded_at === null ? "start" : "refresh")}>
+          {empty ? "Quick start" : "Redo my intro"}
         </button>
       </div>
       {!empty && (
