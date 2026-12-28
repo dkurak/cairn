@@ -10,11 +10,10 @@ Runs on Dave's own computer (it needs `.env.local` with the Supabase service key
 1. Make sure the watch files are in `data/garmin-watch/` (git-ignored, private). If the folder is empty, tell him:
    plug in the watch, open `GARMIN/Activity` (on a Mac, newer watches need OpenMTP or Android File Transfer),
    and copy everything into `data/garmin-watch/`. Copying all of it every time is fine.
-2. Dry run: `npm run garmin:import`. It prints only what's new:
-   - NEW - will be logged (workouts done on the watch but not logged; a Cairn workout followed on the watch keeps its name)
-   - Logged already - will get the watch's time / HR / calories
-   - Watch only - gym sessions with nothing logged that day
-   - how many are already in from earlier imports (skipped)
+2. Dry run: `npm run garmin:import`. It says how many it skips (already in Cairn), then lists what it found:
+   - Pair with a session you logged that day - adds the watch's time / HR / calories
+   - Not logged in Cairn - will be logged as new sessions (a Cairn workout followed on the watch keeps its name)
+   - Gym sessions with nothing logged that day - kept as watch-only
 3. Show him that list in a few lines and ask before saving.
 4. On a yes: `npm run garmin:import -- --apply`. Then tell him to open Cairn and pull down to refresh; the plan catches
    up by itself (a logged workout ticks its plan day).
