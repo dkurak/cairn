@@ -27,7 +27,7 @@ export const weekStart = (isoDate: string) => {
 const isSession = (e: LogEntry) => e.kind === "workout" || e.kind === "tour";
 
 const CATEGORY_LABEL: Record<string, string> = {
-  SKI: "Ski prep", CC: "Circuits", EZ: "Easy days", STR: "Strength", TRV: "Travel", SURF: "Surf prep",
+  SKI: "Ski prep", CC: "Circuits", EZ: "Easy days", STR: "Strength", TRV: "Travel", SURF: "Surf prep", ATX: "Austin",
   TOUR: "Tours", CARDIO: "Run / bike / hike", OTHER: "Other", CUSTOM: "Custom",
 };
 export function categoryOf(e: LogEntry, workouts: Workout[]): string {
