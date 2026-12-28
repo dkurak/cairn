@@ -73,6 +73,13 @@ test("one entry takes one watch activity; a backcountry ski fills a tour's missi
   const step = reconcile([tour], { log: [entry("e-tour", "2026-12-05", "Tour", null, "tour")], workouts, activities: [], uid: "u" })[0];
   assert.ok(step.status === "link" && step.patch?.vert_ft === 1499);
 });
+test("a gym session takes a mixed logged session (\"Run + rings circuit\") unless the watch also has that run", () => {
+  const mixed = [entry("e-mix", "2026-12-27", "Run + rings circuit", null)];
+  const gym = act("2026-12-27-15-00-00", "Strength", null, 3900);
+  assert.deepEqual(reconcile([gym], { log: mixed, workouts, activities: [], uid: "u" }).map((s) => s.status === "link" && s.entryId), ["e-mix"]);
+  const withRun = [gym, act("2026-12-27-16-30-00", "Run", null)];
+  assert.deepEqual(reconcile(withRun, { log: mixed, workouts, activities: [], uid: "u" }).map((s) => s.status), ["watch-only", "link"]);
+});
 test("the plan picks up the imported TRV2: Saturday goes from skipped to done", () => {
   const items = [["TRV2 Rings", ["t2"]], ["Easy run 20-30 min", []], ["TRV1 Hotel Hip", ["t1"]], ["TRV3 Hotel Upper", ["t3"]], ["Stairwell repeats 15-35 min", []]]
     .map(([title, ids], i) => ({ key: "p" + (i + 1), day: "", title, workout_ids: ids, kind: "workout", note: "" }));
