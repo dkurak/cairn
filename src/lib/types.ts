@@ -1,3 +1,4 @@
+import type { QuickAnswers } from "./quickIntro";
 /** The activity icons (ActivityIcon.tsx). */
 export type ActivityKind = "tour" | "resort" | "rest" | "workout";
 export type Phase = "calm" | "build";
@@ -167,8 +168,8 @@ export type Profile = {
   /** migration 0018: IANA time zone; null/undefined = the device's own */
   time_zone?: string | null;
 };
-/** What the coach's intro interview learned (all short, in their words). */
-export type Intro = Partial<Record<(typeof INTRO_FIELDS)[number], string>>;
+/** What the coach's intro interview learned (all short, in their words), and the quick-intro form's answers. */
+export type Intro = Partial<Record<(typeof INTRO_FIELDS)[number], string>> & { quick?: QuickAnswers };
 export const INTRO_FIELDS = ["likes", "dislikes", "injuries", "schedule", "equipment", "experience", "watch"] as const;
 export const INTRO_LABELS: Record<(typeof INTRO_FIELDS)[number], string> = {
   likes: "Likes", dislikes: "Doesn't like", injuries: "Injuries and aches", schedule: "Schedule",

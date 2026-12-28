@@ -2,7 +2,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { createClient } from "@/lib/supabase/client";
-import { adoptDraftWeek, canResumeTravel, creditUpNext, loadAll, logEntries, markDone, patchState, saveWeekDrafts, setTravel, writeLivePlan, writeRow } from "@/lib/actions";
+import { saveQuickIntro, adoptDraftWeek, canResumeTravel, creditUpNext, loadAll, logEntries, markDone, patchState, saveWeekDrafts, setTravel, writeLivePlan, writeRow } from "@/lib/actions";
 import { programPosition } from "@/lib/programs";
 import { weekToStart } from "@/lib/programWeeks";
 import { RESORT, deviceTz, planCatchUp, todayISO, userTz } from "@/lib/rules";
@@ -10,6 +10,8 @@ import { workoutSaveTarget, type PlanProposal, type Proposal, type WorkoutPropos
 import type { AppData, PlanItem, TravelInfo } from "@/lib/types";
 import LogSheet, { type SheetSpec } from "./LogSheet";
 import TravelSheet from "./TravelSheet";
+import IntroSheet, { type IntroMode } from "./IntroSheet";
+import { quickMessage, type QuickAnswers } from "@/lib/quickIntro";
 import CoachDrawer from "./CoachDrawer";
 
 export type PageMeta = { title?: string; coach?: string };
@@ -25,6 +27,8 @@ type Ctx = {
   run: (fn: () => Promise<unknown>, fail?: string, optimistic?: (d: AppData) => AppData) => Promise<boolean>;
   openLog: (s: SheetSpec) => void;
   openTravel: () => void;
+  /** The quick intro form ("start" = first time or picking it up; "refresh" = goals or week changed). */
+  openIntro: (mode?: IntroMode) => void;
   saveProposal: (p: Proposal) => Promise<boolean>;
   /** Open the coach pane and send a message (send=false just pre-fills the box). */
   askCoach: (text: string, send?: boolean) => void;
@@ -56,6 +60,7 @@ export default function AppProvider({ initial, children }: { initial: AppData; c
   const [status, setStatus] = useState("");
   const [sheet, setSheet] = useState<SheetSpec | null>(null);
   const [travelSheet, setTravelSheet] = useState(false);
+  const [introSheet, setIntroSheet] = useState<IntroMode | null>(null);
   const [outbox, setOutbox] = useState<Outbox>(null);
   const [coachOpen, setCoachOpen] = useState(false);
   const [page, setPage] = useState<PageMeta>({});
@@ -180,6 +185,14 @@ export default function AppProvider({ initial, children }: { initial: AppData; c
     askCoach(`I'm traveling${info.returns ? ` until ${info.returns}` : ""}. I have ${gear}${info.jog ? " and want to fit in some jogging" : ""}. Can you set up my travel plan?`);
   }
 
+  const openIntro = useCallback((mode: IntroMode = "start") => setIntroSheet(mode), []);
+  async function sendIntro(mode: IntroMode, a: QuickAnswers) {
+    const ok = await run(() => saveQuickIntro(sb, uid, data.profile.intro ?? {}, a, data.profile.onboarded_at === null));
+    if (!ok) return;
+    setIntroSheet(null);
+    askCoach(quickMessage(a, mode));
+  }
+
   /** Traveling: back within a few days of switching home just continues that trip; otherwise ask about the new one. */
   const openTravel = useCallback(() => {
     if (canResumeTravel(data.state)) {
@@ -215,12 +228,13 @@ export default function AppProvider({ initial, children }: { initial: AppData; c
     void run(() => patchState(sb, st.user_id, st.travel ? { travel_done: merge(st.travel_done) } : { done: merge(st.done) }), "Couldn't update your plan. Pull to refresh to try again.");
   }, [data, today, run, sb]);
 
-  const value: Ctx = { data, sb, uid, today, status, setStatus, run, openLog: setSheet, openTravel, saveProposal, askCoach, suggestCoach, page, setPage, coachOpen, setCoachOpen, outbox, clearOutbox: () => setOutbox(null) };
+  const value: Ctx = { data, sb, uid, today, status, setStatus, run, openLog: setSheet, openTravel, openIntro, saveProposal, askCoach, suggestCoach, page, setPage, coachOpen, setCoachOpen, outbox, clearOutbox: () => setOutbox(null) };
 
   return (
     <AppCtx.Provider value={value}>
       {children}
       <CoachDrawer />
+      {introSheet && <IntroSheet profile={data.profile} mode={introSheet} onClose={() => setIntroSheet(null)} onSend={(a) => sendIntro(introSheet, a)} />}
       {travelSheet && <TravelSheet onClose={() => setTravelSheet(false)} onStart={startTravel} />}
       {sheet && (
         <LogSheet

@@ -47,7 +47,7 @@ async function handle() {
   const context = [
     `Today is ${today} (${parseISO(today).toLocaleDateString("en-US", { weekday: "long" })}). ${doneToday ? "They already trained today." : "Nothing logged today yet."}`,
     profileLine(data.profile, data.weights, today),
-    needsIntro(data.profile) ? "They're new and haven't had the intro chat with the coach yet (the Today card says \"Meet your coach\"). Welcome them; the first next step is starting that chat." : "",
+    needsIntro(data.profile) ? "They're new and haven't done the intro yet (the Today card says \"Meet your coach\"). Welcome them; the first next step is the Quick start - a few taps, then the coach builds a starter week." : "",
     `Goals: ${data.profile.goals || "not set"}`,
     ap ? `Active program: ${programLine(ap, data)}` : "No active program.",
     ap ? nudgeLine(programNudge(data, ap, today), programAhead(data, ap, today)) : "",

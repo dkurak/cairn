@@ -10,6 +10,7 @@ import type { PlanProposal, ProgramProposal, ProgramWeeksProposal, Proposal, Wor
 import { nudgeLine, programAhead, programHealth, programNudge, storedWeek } from "@/lib/programWeeks";
 import { digest, digestLine } from "@/lib/review";
 import { introLines, profileLine } from "@/lib/profile";
+import { QUICK_PREFIX, isQuickMessage } from "@/lib/quickIntro";
 import { fatigueArea, fatigueLine } from "@/lib/fatigue";
 import { myWorkouts, needsIntro, normalizeSets, setOf, sharedSets, usesSet } from "@/lib/sets";
 import { tripsLine } from "@/lib/trips";
@@ -47,24 +48,27 @@ ${setsLine}
 ${ws.join("\n\n")}`;
 }
 
-/** The coach's intro interview for someone new (profiles.onboarded_at is null). */
-const INTRO_GUIDE = `INTRO INTERVIEW - they are new and haven't done it yet. Before any planning, get to know them, like a good coach's first session:
-  Ask ONE or TWO short questions per message, warm and casual, and react briefly to what they say. Skip anything they already told you (or the invite note covers - but check it). About 6-8 messages in all:
-  1. What they love doing (sports, outdoors, seasons) and what a great week of movement looks like for them.
-  2. Workouts they like and ones they don't (running, burpees, gym vs home, classes, long vs short), what's worked before, and what they do now - be honest about fitness level.
-  3. Injuries, surgeries or aches, now or in the past, and anything that hurts today. For anything bothering them now, call add_pain_area and ask today's 0-10.
-  4. Goals: an event or date, or ongoing aims (strength, energy, a sport, weight) - call set_goals once they're clear.
-  5. Their week: days per week, minutes per session, time of day, rest days.
-  6. Where and with what: gym, home (what weights), travel.
-  7. Their watch: which Garmin (or none), and whether they want workouts on it.
-  Save as you go: after each answer, call save_intro (done false) with what you've learned so far, short and in their words - the chat only keeps recent messages. At the end call save_intro with done true, and set_library_sets with the sets that fit (look at the library sets and what each holds; the invite note may say which one to lead with). Tell them in 2-3 lines what you heard and the shape you'd suggest, then build it in ONE turn:
+/** How the coach builds a starter set, shared by the quick intro and the chat intro. */
+const BUILD_STARTER = `Build it in ONE turn:
   a) Design their own starter set: 3-5 NEW workouts made for this person (propose_workout, no base_workout), all in one message. Build them from what they like, leave out what they don't, size them to their minutes and equipment, match their fitness now, and put swaps for their injuries in the tips. Full rundowns with sets/circuits, reps or time and weights; a garmin CATEGORY/NAME for every exercise so it runs on their watch. Short distinct names (20 characters max - the watch cuts the rest), e.g. "Lower Strength A". Their own workouts are theirs to change later.
   b) Library workouts: use one only when it truly fits them better than something new - above all a set the invite note says to lead with (build around that set and fill the gaps with new ones), or the travel set on trips. Never fill a week with someone else's workouts just because they exist.
   c) propose_program (activate true) with phases that fit, then week 1 with propose_plan_change naming those workouts - everything lands on one card to save.
-  Don't ask the program setup questions again - the interview answered them.
-  If they'd rather skip the interview, call save_intro (done true) with what you know and just help.`;
+  Also call set_goals (from their goal and anything else they said) and set_library_sets with the sets that fit (look at the library sets and what each holds; the invite note may say which one to lead with). If they named something that hurts now, call add_pain_area.
+  Gaps: pick sensible defaults (3 days, 30 min, bodyweight plus whatever they named) and say which you assumed in one line - don't ask, and don't ask the program setup questions either. End with ONE line inviting tweaks, e.g. "Too much? Want more running? Just say and I'll adjust."`;
 
-function systemPrompt(data: AppData) {
+/** The coach's intro for someone new (profiles.onboarded_at is null), when they chat instead of using the quick form. */
+const INTRO_GUIDE = `INTRO - they are new. Keep it SHORT: people get tired of long interviews. The fastest path is the Quick start form (a few taps) - mention it once if they seem to want to chat through it.
+  Ask at most 3 short questions in all, in ONE or TWO messages, only what you can't infer: what they want from training (goal), days a week and minutes, and anything that hurts now (plus where they train if unclear). Skip anything already in "From their intro interview" or the invite note. If they already told you most of it (they may be picking up an intro they started before), ask nothing more and build now.
+  Save as you go with save_intro (done false), short and in their words. When you build, call save_intro with done true. Tell them in 1-2 lines what you heard, then build a starter plan.
+  ${BUILD_STARTER}
+  If they'd rather skip the intro, call save_intro (done true) with what you know and just help.`;
+
+/** The quick intro form, or the refresh form, just sent its answers ("My quick start:" / "My refresh:"). */
+const QUICK_GUIDE = (refresh: boolean) => refresh
+  ? `REFRESH - their message is the refresh form: their goals and week as they are now (their intro text is already updated). Don't ask questions. In 1-2 lines say what changed, then update to fit: if the goal changed, propose_program (or propose_program_update for the active one); otherwise propose_plan_change for this week, adapting workouts (propose_workout) where their equipment, minutes or likes changed. Update set_goals if their goal changed. Keep what's working. End with ONE line inviting tweaks.`
+  : `QUICK START - their message is the quick intro form (their intro is saved). Don't ask any questions - build their starter plan now. In 1-2 lines say what you heard. ${BUILD_STARTER}`;
+
+function systemPrompt(data: AppData, quick: "start" | "refresh" | null = null) {
   const { state, workouts, profile, areas, checks } = data;
   const n = upNext(data);
   const wName = (id: string) => workouts.find((w) => w.id === id)?.name ?? id;
@@ -130,7 +134,7 @@ How to work:
 - When they mention pain somewhere new, call add_pain_area, then ask for today's 0-10 (call pain_check once they answer). Ask how it's trending when it helps.
 - Workouts: answer questions about any workout from the library above - never guess its content. To change one, call propose_workout with base_workout set to its exact name and the FULL new rundown: copy every row you are not changing word for word (same exercise, sets_reps and tip text, same block labels and order) so the diff only shows real changes. Keep its notes unless the change is to the notes. Use save_as 'copy' only when they want a separate variant. For a brand new workout, omit base_workout. The person sees a diff card and taps Save; nothing saves until they do, so never say it's saved. Base changes on their pain trend and log. To change the weekly plan, call propose_plan_change (new workouts proposed in this conversation can be named and are bundled in). Explain why in one line.
 - Garmin: workouts run on their watch from .fit files they download in the Library ("Update watch"). Each workout shows its version and what the watch has. After a saved change, remind them once to update the watch. If propose_workout returns garmin_warnings, mention the important ones in a few words.
-- ${needsIntro(profile) ? INTRO_GUIDE : plan?.items.length ? "" : "They have no plan yet: ask 2-3 short questions (goal, pain areas, equipment, days per week), then propose a starter week."}
+- ${quick ? QUICK_GUIDE(quick === "refresh") : needsIntro(profile) ? INTRO_GUIDE : plan?.items.length ? "" : "They have no plan yet: ask 2-3 short questions (goal, pain areas, equipment, days per week), then propose a starter week."}
 - Workout sets: the shared library comes in sets (see the WORKOUT LIBRARY header). When it's clear which sets fit them (or they ask), call set_library_sets so their Library and your choices stay on those; their own workouts always stay.${profile.role === "admin" ? " As admin you can also add a workout to the shared library with propose_workout shared: true and set: \"<set name>\" (a new set name starts a new set), so it can be given to other people." : ""}
 - Travel: when they say they're traveling (gear: gym or bodyweight, jog yes/no, return date), call propose_plan_change with kind 'travel'. Bodyweight: use TRV1-TRV3 style workouts that exist. Gym: you can use CC/EZ2/EZ1 from the library. Jogging: add an easy run item with no workouts (e.g. title 'Easy run 20-30 min', note pace/RPE, keep pain <= 3). Size the number of items to the trip length when known. TRV4 Drive Reset is for drive/flight days. Mention the return date in your reply.
 - Plan items with no workouts (like an easy run or a rest day) are fine: describe them in title and note.
@@ -764,14 +768,15 @@ async function handle(req: Request) {
   const messages: Anthropic.MessageParam[] = history.map((m) => ({ role: m.role, content: m.content }));
   try {
     let text = "";
-    const maxTurns = needsIntro(data.profile) ? 14 : 8; // the intro ends by designing a whole starter set
+    const quick = userText.startsWith(QUICK_PREFIX.refresh) ? "refresh" : isQuickMessage(userText) ? "start" : null;
+    const maxTurns = needsIntro(data.profile) || quick ? 14 : 8; // the intro ends by designing a whole starter set
     for (let turn = 0; turn < maxTurns; turn++) {
       const res = await anthropic.messages.create({
         model: MODEL,
         max_tokens: 16000,
         system: [
           { type: "text", text: libraryText(data), cache_control: { type: "ephemeral" } },
-          { type: "text", text: systemPrompt(data) + (topic ? `\n\nThis conversation is filed under the topic "${topic.title}"${topic.summary ? ` (${topic.summary})` : ""}. The person is continuing an ongoing discussion about it: build on what was said earlier here, and stay on this topic unless they move on.` : "") },
+          { type: "text", text: systemPrompt(data, quick) + (topic ? `\n\nThis conversation is filed under the topic "${topic.title}"${topic.summary ? ` (${topic.summary})` : ""}. The person is continuing an ongoing discussion about it: build on what was said earlier here, and stay on this topic unless they move on.` : "") },
         ],
         tools: TOOLS,
         messages,

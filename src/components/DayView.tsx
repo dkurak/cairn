@@ -11,6 +11,8 @@ import { WorkoutRundowns } from "./WorkoutTile";
 import RecentList from "./RecentList";
 import FeelPill, { VertPill } from "./FeelPill";
 import ProgramNudge from "./ProgramNudge";
+import IntroNudge from "./IntroNudge";
+import { introStarted } from "@/lib/quickIntro";
 import ProgramAhead from "./ProgramAhead";
 import { TripBanner } from "./Trips";
 import { gearLabel, tripOn } from "@/lib/trips";
@@ -27,7 +29,7 @@ const first = (t: string) => t.replace(/ .*/, "");
 
 /** One layout for every day: past, today and future. Only the contents change. */
 export default function DayView({ date }: { date: string }) {
-  const { data, sb, today, run, openLog, askCoach, suggestCoach } = useApp();
+  const { data, sb, today, run, openLog, askCoach, suggestCoach, openIntro } = useApp();
   const { state, workouts, log, areas, checks } = data;
   const [editingId, setEditingId] = useState<string | null>(null);
   const stripRef = useRef<HTMLElement>(null);
@@ -175,6 +177,7 @@ export default function DayView({ date }: { date: string }) {
         <div className="stack">
           <TripBanner />
           <ProgramWeekBanner />
+          <IntroNudge skipNew={next.type === "empty"} />
           <ProgramNudge />
           <ProgramAhead />
         </div>
@@ -256,10 +259,13 @@ export default function DayView({ date }: { date: string }) {
               )}
               {next.type === "empty" && needsIntro(data.profile) && (
                 <>
-                  <div className="label">Welcome to Cairn</div>
-                  <div className="title">Meet your coach</div>
-                  <div className="note">A short chat so your plan fits you: what you love doing, what you don&apos;t, any injuries, your goals, your week, and your watch. Then the coach builds a program and your first week, ready to save.</div>
-                  <div className="row"><button className="primary" onClick={() => askCoach("Hi! I'm new - let's do my intro interview.")}>Start the intro</button></div>
+                  <div className="label">{introStarted(data.profile) ? "Welcome back" : "Welcome to Cairn"}</div>
+                  <div className="title">{introStarted(data.profile) ? "Finish your intro" : "Meet your coach"}</div>
+                  <div className="note">{introStarted(data.profile) ? "What you told the coach is saved. " : ""}A few taps - your goal, your week, where you train, anything that hurts - then the coach builds a starter week you can tweak.</div>
+                  <div className="row">
+                    <button className="primary" onClick={() => openIntro("start")}>{introStarted(data.profile) ? "Finish in a few taps" : "Quick start"}</button>
+                    <button onClick={() => askCoach(introStarted(data.profile) ? "Let's pick up my intro where we left off - keep it short." : "Hi! I'm new - let's do my intro interview.")}>{introStarted(data.profile) ? "Keep chatting" : "Chat instead"}</button>
+                  </div>
                   <LogShortcuts inline />
                 </>
               )}
