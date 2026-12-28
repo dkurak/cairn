@@ -14,7 +14,7 @@ export function pageOf(path: string): string {
 
 const NAMES: Record<string, string> = {
   "/": "Today", "/day": "Day pages", "/body": "Body", "/plan": "Plan", "/plan/program": "Program pages",
-  "/history": "History", "/library": "Library", "/library/[id]": "Workout pages", "/coach": "Coach topics", "/account": "Profile",
+  "/history": "History", "/library": "Library", "/library/[id]": "Workout pages", "/coach": "Coach topics", "/account": "Profile", "/people": "People",
 };
 export const pageName = (p: string) => NAMES[p] ?? p;
 
