@@ -209,14 +209,36 @@ export type PlanWindow = { from: string; end: string | null };
  * often writes one midweek, listing the days already done); a travel plan the week before the save, since a trip
  * can start on any day.
  */
-export function planWindow(plan: Pick<Plan, "kind" | "program_id" | "program_week">, saved: string, programs?: { id: string; start_date?: string | null }[]): PlanWindow {
+export function planWindow(plan: Pick<Plan, "kind" | "program_id" | "program_week"> & { starts_on?: string | null }, saved: string, programs?: { id: string; start_date?: string | null }[]): PlanWindow {
   const p = plan.program_id && plan.program_week ? programs?.find((x) => x.id === plan.program_id) : undefined;
   if (p?.start_date && plan.program_week) {
     const anchor = mondayOf(p.start_date);
     const week = plan.program_week;
     return { from: week === 1 ? p.start_date : addDays(anchor, 7 * (week - 1)), end: addDays(anchor, 7 * week - 1) };
   }
+  if (plan.kind === "home" && plan.starts_on) return { from: plan.starts_on, end: null }; // written ahead: its own week only
   return { from: plan.kind === "home" ? mondayOf(saved) : addDays(saved, -6), end: null };
+}
+
+/** The local day a plan was saved on (its updated_at in the user's time zone, else the device's), not the UTC day. */
+export function planSavedDate(plan: Pick<Plan, "updated_at">): string | undefined {
+  if (!plan.updated_at) return undefined;
+  const at = new Date(plan.updated_at);
+  if (isNaN(+at)) return plan.updated_at.slice(0, 10);
+  return dateInTz(userTz.get?.() || deviceTz(), at) ?? dateInTz(deviceTz(), at) ?? plan.updated_at.slice(0, 10);
+}
+
+/**
+ * Can a session on `date` count toward the active plan at all? Used when a session is logged (log sheet, coach) so
+ * a session from outside a program week never ticks that week's items - e.g. on Monday, before the new week is
+ * adopted, last week's leftovers stay put. A plan with no saved date takes anything.
+ */
+export function inPlanWindow(data: Pick<AppData, "plans" | "state"> & { programs?: { id: string; start_date?: string | null }[] }, date: string): boolean {
+  const plan = activePlan(data);
+  const since = plan && planSavedDate(plan);
+  if (!plan || !since) return true;
+  const win = planWindow(plan, since, data.programs);
+  return date >= win.from && (!win.end || date <= win.end);
 }
 
 /**
@@ -246,7 +268,7 @@ export function dayFits(it: PlanItem, date: string, saved: string, win: PlanWind
  */
 export function planCatchUp(data: Pick<AppData, "plans" | "state" | "log" | "workouts"> & { programs?: { id: string; start_date?: string | null }[] }, today: string): Record<string, string | null> | null {
   const plan = activePlan(data);
-  const since = plan?.updated_at?.slice(0, 10);
+  const since = plan ? planSavedDate(plan) : undefined;
   if (!plan?.items.length || !since) return null;
   const win = planWindow(plan, since, data.programs);
   const done: Record<string, string> = { ...doneMap(data.state) };

@@ -1,7 +1,7 @@
 // Checks for travel on/off continuity and "logging what's up next counts": npm run test:travel
 import assert from "node:assert/strict";
 import { canResumeTravel, creditUpNext, restartTravelSet, setTravel } from "../src/lib/actions.ts";
-import { todayISO, addDays, upNext, planCatchUp, matchAhead, dayFits } from "../src/lib/rules.ts";
+import { todayISO, addDays, upNext, planCatchUp, matchAhead, dayFits, inPlanWindow, planSavedDate, userTz } from "../src/lib/rules.ts";
 import { weekToStart } from "../src/lib/programWeeks.ts";
 
 // a fake Supabase that applies plan_state updates to an object
@@ -168,6 +168,42 @@ await test("day labels keep old sessions off the wrong day", () => {
     const d = weekData({}, "2026-12-08T06:00:00Z"); // saved Tuesday, no program
     d.plans[0].program_id = null; d.plans[0].program_week = null;
     assert.deepEqual(planCatchUp(d, "2026-12-10"), { a: "2026-12-07", b: "skipped", c: "2026-12-09" });
+  });
+  // Monday Dec 14, before week 4 is adopted: week 3's plan is still live with leftovers
+  await test("a session from the next week doesn't tick last week's leftovers (log sheet, coach)", async () => {
+    const d = weekData({ a: "2026-12-07", b: "skipped", c: "2026-12-09" });
+    assert.equal(inPlanWindow(d, "2026-12-14"), false);
+    assert.equal(inPlanWindow(d, "2026-12-13"), true);
+    const db = fakeDb({ ...d.state });
+    assert.equal(await creditUpNext(db, d, ["Run"], "2026-12-14"), null);
+    assert.deepEqual(db.state.done, d.state.done);
+    assert.equal(await creditUpNext(db, d, ["Run"], "2026-12-11"), "Easy run 30 min"); // in the week: still counts
+  });
+  await test("a plan's save day is the local day, not UTC", () => {
+    const prev = userTz.get;
+    userTz.get = () => "America/Denver";
+    try {
+      assert.equal(planSavedDate({ updated_at: "2026-12-14T03:00:00Z" }), "2026-12-13"); // Sunday 8 PM in Denver
+      const d = weekData({}, "2026-12-14T03:00:00Z"); // home plan saved Sunday evening, no program
+      d.plans[0].program_id = null; d.plans[0].program_week = null;
+      assert.equal(inPlanWindow(d, "2026-12-13"), true); // that Sunday is in its week
+      assert.equal(inPlanWindow(d, "2026-12-06"), false);
+    } finally {
+      userTz.get = prev;
+    }
+  });
+  // Sunday Dec 27: a plain home plan written for next week starts Monday (starts_on, 0023)
+  await test("a plan written on Sunday for next week doesn't open mostly done", () => {
+    const d = weekData({}, "2026-12-27T20:00:00Z");
+    d.plans[0].program_id = null; d.plans[0].program_week = null; d.plans[0].starts_on = "2026-12-28";
+    d.log = [L("2026-12-21", "STR1"), L("2026-12-23", "STR2"), L("2026-12-24", "Run"), L("2026-12-26", "Tour", "tour"), L("2026-12-27", "STR1")];
+    assert.equal(planCatchUp(d, "2026-12-27"), null); // this week's sessions tick nothing
+    assert.equal(inPlanWindow(d, "2026-12-27"), false); // nor does one logged on the Sunday itself
+    assert.equal(planCatchUp(d, "2026-12-28"), null);
+    d.log.push(L("2026-12-28", "STR1"));
+    assert.deepEqual(planCatchUp(d, "2026-12-28"), { a: "2026-12-28" }); // Monday's session is its own
+    d.plans[0].starts_on = null; // the old behaviour, for contrast: last week's days get ticked
+    assert.ok(Object.keys(planCatchUp(d, "2026-12-28") ?? {}).length > 1);
   });
 }
 console.log(`${n} passed`);

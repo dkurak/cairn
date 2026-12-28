@@ -1,7 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { AppData, EntryKind, Feel, Intro, Workout, LogEntry, Phase, PlanItem, PlanState, Program, ProgramWeekVersion, TravelInfo } from "./types";
 import { FEELS, INTRO_FIELDS } from "./types";
-import { RESORT, activePlan, addDays, doneMap, matchAhead, nextInCycle, planOf, primaryArea, todayISO, upNext } from "./rules";
+import { RESORT, activePlan, addDays, doneMap, inPlanWindow, matchAhead, nextInCycle, planOf, primaryArea, todayISO, upNext } from "./rules";
 import { programPosition } from "./programs";
 import { mergedIntro, type QuickAnswers } from "./quickIntro";
 import { storedWeek } from "./programWeeks";
@@ -253,7 +253,7 @@ export function unmarkDone(sb: SupabaseClient, s: PlanState, key: string) {
 export async function creditUpNext(sb: SupabaseClient, data: AppData, whats: string[], date: string) {
   if (upNext(data).type !== "item") return null;
   const plan = activePlan(data);
-  if (!plan) return null;
+  if (!plan || !inPlanWindow(data, date)) return null; // a session from another week never ticks this plan
   const done = doneMap(data.state);
   const m = matchAhead(plan.items, done, whats, data.workouts, data.log);
   if (!m) return null;
@@ -348,8 +348,9 @@ export async function upsertLiveWeek(sb: SupabaseClient, row: WeekRow) {
 }
 
 /** Make a plan the one being followed: writes the plan row, resets the checklist, and keeps a copy for the program week. */
-export async function writeLivePlan(sb: SupabaseClient, uid: string, a: { existing?: { id: string } | null; kind: "home" | "travel"; items: PlanItem[]; program_id?: string | null; program_week?: number | null; note?: string }) {
-  const link = a.kind === "home" ? { program_id: a.program_id ?? null, program_week: a.program_week ?? null } : {};
+export async function writeLivePlan(sb: SupabaseClient, uid: string, a: { existing?: { id: string } | null; kind: "home" | "travel"; items: PlanItem[]; program_id?: string | null; program_week?: number | null; note?: string; starts_on?: string | null }) {
+  // starts_on (0023): writeRow drops it if the migration hasn't run
+  const link = a.kind === "home" ? { program_id: a.program_id ?? null, program_week: a.program_week ?? null, starts_on: a.starts_on ?? null } : {};
   const row = a.existing
     ? await writeRow(sb, "plans", { items: a.items, ...link }, a.existing.id)
     : await writeRow(sb, "plans", { owner_id: uid, name: a.kind === "travel" ? "Travel" : "My week", kind: a.kind, items: a.items, ...link });
