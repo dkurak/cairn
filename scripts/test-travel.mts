@@ -192,5 +192,18 @@ await test("day labels keep old sessions off the wrong day", () => {
       userTz.get = prev;
     }
   });
+  // Sunday Dec 27: a plain home plan written for next week starts Monday (starts_on, 0023)
+  await test("a plan written on Sunday for next week doesn't open mostly done", () => {
+    const d = weekData({}, "2026-12-27T20:00:00Z");
+    d.plans[0].program_id = null; d.plans[0].program_week = null; d.plans[0].starts_on = "2026-12-28";
+    d.log = [L("2026-12-21", "STR1"), L("2026-12-23", "STR2"), L("2026-12-24", "Run"), L("2026-12-26", "Tour", "tour"), L("2026-12-27", "STR1")];
+    assert.equal(planCatchUp(d, "2026-12-27"), null); // this week's sessions tick nothing
+    assert.equal(inPlanWindow(d, "2026-12-27"), false); // nor does one logged on the Sunday itself
+    assert.equal(planCatchUp(d, "2026-12-28"), null);
+    d.log.push(L("2026-12-28", "STR1"));
+    assert.deepEqual(planCatchUp(d, "2026-12-28"), { a: "2026-12-28" }); // Monday's session is its own
+    d.plans[0].starts_on = null; // the old behaviour, for contrast: last week's days get ticked
+    assert.ok(Object.keys(planCatchUp(d, "2026-12-28") ?? {}).length > 1);
+  });
 }
 console.log(`${n} passed`);

@@ -64,6 +64,8 @@ export type Plan = {
   /** the goal program week this plan was written for (migration 0007) */
   program_id?: string | null;
   program_week?: number | null;
+  /** 0023: a home plan written ahead starts on this day (next Monday); sessions before it never count */
+  starts_on?: string | null;
   /** when the plan was last saved (logs from then on count toward it) */
   updated_at?: string;
 };

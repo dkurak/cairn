@@ -208,7 +208,7 @@ export default function ProposalCard({ proposal, data, status = "open", onSave, 
     : proposal.type === "program" ? "Suggested program"
     : proposal.type === "program_update" ? "Suggested program change"
     : proposal.type === "program_weeks" ? `${proposal.mode === "replan" ? "Suggested re-plan" : "Plan ahead"} · ${proposal.weeks.length === 1 ? `week ${proposal.weeks[0].week}` : `weeks ${proposal.weeks[0].week}-${proposal.weeks[proposal.weeks.length - 1].week}`}${nNew ? ` + ${nNew} new workout${nNew > 1 ? "s" : ""}` : ""}`
-    : `Suggested ${proposal.kind === "travel" ? "travel" : "weekly"} plan${proposal.program_week ? ` · program week ${proposal.program_week}` : ""}${nNew ? ` + ${nNew} new workout${nNew > 1 ? "s" : ""}` : ""}`;
+    : `Suggested ${proposal.kind === "travel" ? "travel" : "weekly"} plan${proposal.program_week ? ` · program week ${proposal.program_week}` : ""}${proposal.starts_on ? ` · starts ${new Date(proposal.starts_on + "T12:00:00").toLocaleDateString("en-US", { weekday: "short", month: "numeric", day: "numeric" })}` : ""}${nNew ? ` + ${nNew} new workout${nNew > 1 ? "s" : ""}` : ""}`;
 
   return (
     <div className="msg ai proposal">

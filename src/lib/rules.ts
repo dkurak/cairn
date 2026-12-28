@@ -209,13 +209,14 @@ export type PlanWindow = { from: string; end: string | null };
  * often writes one midweek, listing the days already done); a travel plan the week before the save, since a trip
  * can start on any day.
  */
-export function planWindow(plan: Pick<Plan, "kind" | "program_id" | "program_week">, saved: string, programs?: { id: string; start_date?: string | null }[]): PlanWindow {
+export function planWindow(plan: Pick<Plan, "kind" | "program_id" | "program_week"> & { starts_on?: string | null }, saved: string, programs?: { id: string; start_date?: string | null }[]): PlanWindow {
   const p = plan.program_id && plan.program_week ? programs?.find((x) => x.id === plan.program_id) : undefined;
   if (p?.start_date && plan.program_week) {
     const anchor = mondayOf(p.start_date);
     const week = plan.program_week;
     return { from: week === 1 ? p.start_date : addDays(anchor, 7 * (week - 1)), end: addDays(anchor, 7 * week - 1) };
   }
+  if (plan.kind === "home" && plan.starts_on) return { from: plan.starts_on, end: null }; // written ahead: its own week only
   return { from: plan.kind === "home" ? mondayOf(saved) : addDays(saved, -6), end: null };
 }
 

@@ -26,6 +26,8 @@ export type PlanProposal = {
   type: "plan";
   reason: string;
   kind: "home" | "travel";
+  /** a home plan for next week (written on a Sunday): it starts on this Monday */
+  starts_on?: string;
   /** workout_ids may hold "new:<name>" for a workout in new_workouts */
   items: PlanItem[];
   /** new workouts designed for this plan, saved together with it */

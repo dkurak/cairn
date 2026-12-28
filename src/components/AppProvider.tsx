@@ -173,7 +173,7 @@ export default function AppProvider({ initial, children }: { initial: AppData; c
 
     async function savePlan(p: PlanProposal) {
       const ids = await createWorkouts(p.new_workouts);
-      await writeLivePlan(sb, uid, { existing: plans.find((pl) => pl.kind === p.kind), kind: p.kind, items: remap(p.items, ids), program_id: p.program_id, program_week: p.program_week, note: p.reason });
+      await writeLivePlan(sb, uid, { existing: plans.find((pl) => pl.kind === p.kind), kind: p.kind, items: remap(p.items, ids), program_id: p.program_id, program_week: p.program_week, starts_on: p.starts_on ?? null, note: p.reason });
     }
   }), [data, run, sb, uid]);
 

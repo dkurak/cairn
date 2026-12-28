@@ -348,8 +348,9 @@ export async function upsertLiveWeek(sb: SupabaseClient, row: WeekRow) {
 }
 
 /** Make a plan the one being followed: writes the plan row, resets the checklist, and keeps a copy for the program week. */
-export async function writeLivePlan(sb: SupabaseClient, uid: string, a: { existing?: { id: string } | null; kind: "home" | "travel"; items: PlanItem[]; program_id?: string | null; program_week?: number | null; note?: string }) {
-  const link = a.kind === "home" ? { program_id: a.program_id ?? null, program_week: a.program_week ?? null } : {};
+export async function writeLivePlan(sb: SupabaseClient, uid: string, a: { existing?: { id: string } | null; kind: "home" | "travel"; items: PlanItem[]; program_id?: string | null; program_week?: number | null; note?: string; starts_on?: string | null }) {
+  // starts_on (0023): writeRow drops it if the migration hasn't run
+  const link = a.kind === "home" ? { program_id: a.program_id ?? null, program_week: a.program_week ?? null, starts_on: a.starts_on ?? null } : {};
   const row = a.existing
     ? await writeRow(sb, "plans", { items: a.items, ...link }, a.existing.id)
     : await writeRow(sb, "plans", { owner_id: uid, name: a.kind === "travel" ? "Travel" : "My week", kind: a.kind, items: a.items, ...link });

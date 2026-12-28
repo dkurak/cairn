@@ -5,7 +5,7 @@ import { parseISO } from "@/lib/format";
 import { createClient } from "@/lib/supabase/server";
 import { addPainArea, creditUpNext, loadAll, setGoals, logEntries, markDone, saveFatigue, saveIntro, savePainCheck, setLibrarySets, setPhase, setTravel, skipUpNext, startNextWeek, clampPain } from "@/lib/actions";
 import { weekSoFarLine, restateDoneDays } from "@/lib/weekDone";
-import { activePlan, checksFor, doneMap, inPlanWindow, itemWorkoutIds, planWindow, primaryArea, sortedLog, todayISO, tours, upNext } from "@/lib/rules";
+import { activePlan, addDays, checksFor, doneMap, inPlanWindow, itemWorkoutIds, mondayOf, planWindow, primaryArea, sortedLog, todayISO, tours, upNext } from "@/lib/rules";
 import type { PlanProposal, ProgramProposal, ProgramWeeksProposal, Proposal, WorkoutProposal } from "@/lib/proposals";
 import { nudgeLine, programAhead, programHealth, programNudge, storedWeek } from "@/lib/programWeeks";
 import { digest, digestLine } from "@/lib/review";
@@ -155,6 +155,7 @@ How to work:
 - Running a program: each new week, build that week's plan from the active program's current phase, their log and pain trend, with propose_plan_change (it's tied to the program week automatically). Progress loads week to week, ease off when pain or feel says so, and say in a line what changed vs last week. Check-ins report against the active program too (week, phase, on track or not). To switch, pause, finish or restart a program, call set_program_status. If an event date has passed, ask how it went and offer to mark it done.
 - Program phases: give each phase a short "focus" (the goal, one sentence) and an "outcome" (how they should feel coming out of it, one sentence). Keep both brief - they show as small tiles.
 - Planning ahead: when they ask to see or plan the later weeks (or accept the suggestion above), call propose_program_weeks ONCE with every remaining week of the active program: each week's full plan (5-7 days incl. rest), following that week's phase focus, building load week to week, using their equipment, limits and preferences, preferring library workouts (propose_workout first for any new one). Say in two lines what the arc is. Planned weeks start by themselves when their week arrives (after the trip, if traveling); they never replace this week's plan, and get re-planned as the person does or misses things. Call them planned weeks, never "drafts".
+- Next week: on a Sunday (or whenever they ask for next week's plan), call propose_plan_change with week "next": it starts Monday and none of this week's sessions count toward it (with an active program it becomes the planned next week). week "this" is only for changing the week that's on now.
 - Re-planning: when they ask (or accept the suggestion above), look at "How the program is going" and the training summary, then call propose_program_weeks with mode "replan" for only the later weeks that should change (after the current one), each with its full new plan. Say plainly in the reason what you saw (e.g. missed Mon and Tue, hip 5/10 on the tour) and what you changed (e.g. cut volume 20%, held the tour at 1,500 ft). To change the current week use propose_plan_change instead. Never re-plan on your own: suggest it in one line and wait.
 - Pivots: when plans change mid-program (new date, a check is wrong or too easy, phases need stretching, fewer days a week, a manual check is now met), call propose_program_update with ONLY the fields that change - don't start a new program for an adjustment. Phases and criteria are full lists when you send them; preferences merge. Progress (start date, current week, checks so far) carries on. Say in one line why. If the change also affects this week, follow with propose_plan_change.
 - Finishing a milestone: when the program line says ALL MET, tell them and offer to call it done. They can also call it done early - it's their call; say plainly which checks are still unproven (e.g. "hip's been 0-1 for 3 days, the usual bar is 7 plus a clean short tour") and let them decide. When done, ask in a few words how it went (save as outcome), then offer to resume the program it paused and, if they're in the calm phase, to switch to build.
@@ -237,6 +238,7 @@ const TOOLS: Anthropic.Tool[] = [
       type: "object",
       properties: {
         kind: { type: "string", enum: ["home", "travel"] },
+        week: { type: "string", enum: ["this", "next"], description: "Home plans: \"this\" = the current Monday-Sunday week (default), \"next\" = the week starting next Monday (e.g. planning on a Sunday). Required on Sundays." },
         reason: { type: "string" },
         items: {
           type: "array",
@@ -689,11 +691,32 @@ async function handle(req: Request) {
         const { items, missing } = await resolveItems(i.items, bundled, bundledFrom);
         if (missing.length) return { ok: false, reason: `These workouts don't exist yet: ${[...new Set(missing)].join(", ")}. Propose each with propose_workout first (no base_workout), then name it here.` };
         if (!items.length) return { ok: false, reason: "need at least one item" };
+        const planKind = i.kind === "travel" ? "travel" : "home";
+        const today = todayISO();
+        // Sunday: "plan my week" is usually next week, so the coach has to say which. Next week is never filled with this week's sessions
+        const sunday = new Date(today + "T12:00:00").getDay() === 0;
+        if (planKind === "home" && sunday && i.week !== "this" && i.week !== "next") return { ok: false, reason: `Today is Sunday ${today}. Call again with week "this" (the week ending today) or "next" (starting tomorrow). If they said "this week" or "my week" on a Sunday, they most likely mean next week - ask if unsure.` };
+        if (planKind === "home" && i.week === "next") {
+          const monday = addDays(mondayOf(today), 7);
+          const ap = activeProgram(data);
+          if (ap) {
+            // a program's next week is a planned week: it starts by itself on Monday, this week's plan is untouched
+            const pos = programPosition(ap);
+            if (!data.weekPlansReady) return { ok: false, reason: "Planning next week ahead needs a database update (migration 0009) that hasn't been applied yet. Tell the person." };
+            if (pos.totalWeeks != null && pos.week + 1 > pos.totalWeeks) return { ok: false, reason: `The "${ap.title}" program ends this week (week ${pos.week} of ${pos.totalWeeks}), so there's no program week next. Talk about what comes after it.` };
+            for (const b of bundled) { const k = proposals.indexOf(b); if (k >= 0) proposals.splice(k, 1); }
+            const earlier = proposals.findIndex((p) => p.type === "program_weeks");
+            if (earlier >= 0) proposals.splice(earlier, 1); // one card per turn
+            proposals.push({ type: "program_weeks", reason: String(i.reason ?? "").slice(0, 400), mode: "plan_ahead", program_id: ap.id, title: ap.title, weeks: [{ week: pos.week + 1, items }], ...(bundled.length ? { new_workouts: bundled, bundled_from: bundledFrom } : {}) });
+            return { ok: true, note: `Shown as a planned week ${pos.week + 1} of "${ap.title}" (starts Monday ${monday} by itself; this week's plan is untouched). NOT saved until they tap Save.` };
+          }
+          for (const b of bundled) { const k = proposals.indexOf(b); if (k >= 0) proposals.splice(k, 1); }
+          proposals.push({ type: "plan", reason: String(i.reason ?? "").slice(0, 300), kind: "home", items, starts_on: monday, ...(bundled.length ? { new_workouts: bundled, bundled_from: bundledFrom } : {}) });
+          return { ok: true, note: `Shown as next week's plan, starting Monday ${monday}: this week's sessions never count toward it. NOT saved until they tap Save; once saved it replaces the current plan.` };
+        }
         // the bundled workouts live on the plan card now, not as separate cards
         for (const b of bundled) { const k = proposals.indexOf(b); if (k >= 0) proposals.splice(k, 1); }
-        const planKind = i.kind === "travel" ? "travel" : "home";
         const plan: PlanProposal = { type: "plan", reason: String(i.reason ?? "").slice(0, 300), kind: planKind, items, ...(bundled.length ? { new_workouts: bundled, bundled_from: bundledFrom } : {}) };
-        const today = todayISO();
         // week 1 of a program proposed in this turn: it rides on the program card (it starts today, so only today's sessions are its own)
         const prog = planKind === "home" ? proposals.find((p): p is ProgramProposal => p.type === "program" && p.activate && !p.first_week) : undefined;
         // otherwise a home plan belongs to the active program's current week
