@@ -18,11 +18,13 @@ export async function saveImport(sb: SupabaseClient, uid: string, steps: ImportS
     const { error } = await sb.from("log_entries").update(s.patch).eq("id", s.entryId);
     if (error) throw error;
   }
-  const rows = steps.filter((s) => s.status !== "already" && (s.act.date || s.act.startedAt)).map((s) => ({
+  // every activity is written, earlier imports too, so a re-run fills fields added later (ski runs, top speed)
+  const rows = steps.filter((s) => s.act.date || s.act.startedAt).map((s) => ({
     user_id: uid, source: "garmin", external_id: s.act.id, date: s.act.date ?? s.act.startedAt!.slice(0, 10), started_at: s.act.startedAt,
     sport: s.act.sport, sub_sport: s.act.subSport, name: s.act.profile ?? s.act.workout ?? "", seconds: s.act.seconds != null ? Math.round(s.act.seconds) : null,
     meters: s.act.meters, ascent_m: s.act.ascentM, descent_m: s.act.descentM, avg_hr: s.act.avgHr, max_hr: s.act.maxHr, calories: s.act.calories,
-    log_entry_id: s.status === "new" ? ids.get(s.act.id) ?? null : s.status === "link" ? s.entryId : null,
+    runs: s.act.runs, max_speed: s.act.maxSpeed,
+    log_entry_id: s.status === "new" ? ids.get(s.act.id) ?? null : s.status === "link" || s.status === "already" ? s.entryId : null,
   }));
   for (let i = 0; i < rows.length; i += 100) {
     const { error } = await sb.from("activities").upsert(rows.slice(i, i + 100), { onConflict: "user_id,source,external_id" });

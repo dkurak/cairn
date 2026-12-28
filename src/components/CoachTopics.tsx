@@ -3,6 +3,8 @@
 // a chat, move a Q&A to another topic, and let the coach organize what hasn't been filed yet.
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useApp } from "./AppProvider";
+import IntroNudge from "./IntroNudge";
+import { needsIntro } from "@/lib/sets";
 import { Rich } from "./Chat";
 import ProposalCard from "./ProposalCard";
 import AutoTextarea from "./AutoTextarea";
@@ -22,7 +24,7 @@ function turnsOf(rows: Row[]): Row[][] {
 const when = (iso: string) => new Date(iso).toLocaleDateString(undefined, { month: "short", day: "numeric" });
 
 export default function CoachTopics() {
-  const { sb, uid, data, saveProposal, setCoachOpen } = useApp();
+  const { sb, uid, data, saveProposal, setCoachOpen, openIntro } = useApp();
   const [topics, setTopics] = useState<CoachTopic[] | null>(null);
   const [counts, setCounts] = useState<Record<string, number>>({});
   const [sel, setSel] = useState<string | null>(null);
@@ -144,9 +146,11 @@ export default function CoachTopics() {
     <div className="page wide">
       <PageHeader title="Coach topics">
         <button className="pill" onClick={() => { window.dispatchEvent(new Event("cairn:newchat")); setCoachOpen(true); }}>+ New chat</button>
+        {data.profile.onboarded_at !== undefined && <button className="pill" onClick={() => openIntro(needsIntro(data.profile) ? "start" : "refresh")}>{needsIntro(data.profile) ? "Quick start" : "Redo my intro"}</button>}
         <button className="pill primary" disabled={busy || !ready} onClick={organize}>{busy ? "Organizing…" : unfiled ? `Organize ${unfiled} new` : "Organize"}</button>
       </PageHeader>
       <p className="note m0">Chat however you like. The coach files it into topics here, and you can keep talking in any of them.{msg ? <> <strong>{msg}</strong></> : null}</p>
+      <IntroNudge />
       {!ready && <SectionCard><span className="empty">Topics need a database update (migration 0012) first.</span></SectionCard>}
       <input className="topicsearch" type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search topics and everything you've asked" aria-label="Search coach topics" />
 

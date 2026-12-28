@@ -2,13 +2,16 @@
 import { useMemo, useState } from "react";
 import { useApp } from "@/components/AppProvider";
 import RecentList from "@/components/RecentList";
+import { ActivityStats } from "@/components/ActivityStats";
 import { StatTile, StackedBars, TypeHeatmap, TypeLegend } from "@/components/charts/Charts";
 import Flares, { FatigueStrip } from "@/components/Flares";
+import { TourVert, TrendTiles } from "@/components/Trends";
+import { KpiVisuals } from "@/components/KpiVisuals";
 import Link from "next/link";
 import { addDays } from "@/lib/rules";
 import { allSessions, areaSeries, computeStats, GROUPS, groupInfo, RANGES, weekStart, type RangeKey, type Sess } from "@/lib/stats";
 import { deleteEntry, updateEntry } from "@/lib/actions";
-import { primaryArea, sortedLog } from "@/lib/rules";
+import { nextTourTarget, primaryArea, sortedLog } from "@/lib/rules";
 import { shortDate as md, parseISO as parse, weekday } from "@/lib/format";
 import { PageHeader, PainChip, SectionCard } from "@/components/ui";
 import { optEntry, optEntryGone } from "@/lib/optimistic";
@@ -114,7 +117,7 @@ export default function History() {
           sub={st.series.length ? `${(st.sess.length / st.win.spanWeeks).toFixed(1)} per week` : undefined}
           delta={sessionDelta == null ? null : { text: `${sessionDelta > 0 ? "+" : ""}${sessionDelta} vs the ${st.win.weeks} weeks before`, dir: sessionDelta > 0 ? "up" : sessionDelta < 0 ? "down" : "flat", good: null }}
         />
-        <StatTile label="Active days" value={String(activeDays)} sub={`of ${st.totalDays} days`} />
+        <StatTile label="Active days" value={String(activeDays)} sub={`of ${st.totalDays} days`} delta={st.streak >= 2 ? { text: `${st.streak} weeks in a row`, dir: "flat", good: true } : null} />
         <StatTile label="Variety" value={String(st.variety)} sub={st.variety === 1 ? "type of activity" : "types of activity"} delta={st.top ? { text: `${st.top.label} is ${st.top.pct}%`, dir: "flat", good: st.top.pct <= 50 ? true : null } : null} />
         <StatTile
           label="In the green zone"
@@ -124,9 +127,16 @@ export default function History() {
         />
       </div>
 
+
+      <KpiVisuals
+        activeDays={activeDays} totalDays={st.totalDays}
+        perWeek={st.sess.length / st.win.spanWeeks} activePerWeek={activeDays / st.win.spanWeeks}
+        groupRows={st.groupRows} pains={st.painSessions.map((x) => x.p)}
+      />
+
       <div className="grid2">
         <SectionCard title={`Sessions per ${st.bucket}`} aside="by activity">
-          <StackedBars series={st.series} bucket={st.bucket} currentStart={weekStart(today)} />
+          <StackedBars series={st.series} bucket={st.bucket} currentStart={weekStart(today)} order={present} />
           <TypeLegend keys={present} />
           <p className="note m0">
             {st.variety} different {st.variety === 1 ? "activity" : "activities"} in this range{st.top ? `; ${st.top.label} is ${st.top.pct}% of your sessions` : ""}.
@@ -143,14 +153,15 @@ export default function History() {
         <SectionCard title="By activity" aside={`${st.sess.length} sessions`}>
           {st.groupRows.length ? (
             <div className="typerows">
-              {st.groupRows.map((g) => (
-                <div key={g.key} className="typerow">
+              {st.groupRows.map((g, i) => (
+                <div key={g.key} className={`typerow${i && st.groupRows[i - 1].family !== g.family ? " famstart" : ""}`}>
                   <span className="tname"><span className="sw" style={{ background: g.color }} aria-hidden="true" />{g.label}</span>
-                  <span className="ttrack" aria-hidden="true"><span className="tfill" style={{ width: `${Math.max(4, (g.count / st.groupRows[0].count) * 100)}%`, background: g.color }} /></span>
+                  <span className="ttrack" aria-hidden="true"><span className="tfill" style={{ width: `${Math.max(4, (g.count / Math.max(...st.groupRows.map((r) => r.count))) * 100)}%`, background: g.color }} /></span>
                   <span className="tmeta"><strong>{g.count}</strong> · {g.pct}%</span>
                   <span className="tsub">
                     {g.daysAgo == null ? "" : g.daysAgo === 0 ? "last: today" : `last: ${g.daysAgo >= 14 ? `${Math.round(g.daysAgo / 7)} wk` : `${g.daysAgo} d`} ago`}
                     {g.vert > 0 ? ` · ${g.vert.toLocaleString()} ft of vert` : ""}{g.miles >= 1 ? ` · ${Math.round(g.miles).toLocaleString()} mi` : ""}
+                    {g.whats.length > 0 && <><br />{g.whats.slice(0, 6).map((w) => `${w.what} ${w.n}`).join(", ")}{g.whats.length > 6 ? `, +${g.whats.length - 6} more` : ""}</>}
                   </span>
                 </div>
               ))}
@@ -158,6 +169,14 @@ export default function History() {
           ) : <span className="empty">Nothing logged in this range.</span>}
         </SectionCard>
       </div>
+
+      <ActivityStats sess={st.sess} activities={data.activities} groups={["tour", "resort"]} period={periodLabel} />
+
+      {st.sess.length > 0 && (
+        <SectionCard title="Trends" aside={`per ${st.bucket} · lately = 2nd half of the range`}>
+          <TrendTiles series={st.series} bucket={st.bucket} />
+        </SectionCard>
+      )}
 
       <SectionCard title="Activity calendar">
         <TypeHeatmap win={st.win} perDay={st.perDayGroups} names={dayNames} today={today} />
@@ -168,7 +187,8 @@ export default function History() {
       <FatigueStrip data={data} win={st.win} />
 
       {st.tours.length > 0 && (
-        <SectionCard title="Tours">
+        <SectionCard title="Tours" aside={`${st.tours.length} · ${st.vert.toLocaleString()} ft`}>
+          <TourVert tours={st.tours} target={data.state.phase === "calm" ? null : nextTourTarget(data.log)} />
           <table className="tbl lg">
             <thead><tr><th align="left">Date</th><th align="right">Vert</th><th align="right">During</th><th align="right">Next AM</th></tr></thead>
             <tbody>

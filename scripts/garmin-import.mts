@@ -3,7 +3,7 @@
  *
  *   1. Copy the watch's activity files (GARMIN/Activity/*.fit, or a Garmin export) into data/garmin-watch/
  *      - copying everything every time is fine; that folder is kept out of git
- *   2. npm run garmin:import              dry run: shows only what's NEW, and how many are already in
+ *   2. npm run garmin:import              dry run: lists what it will pair, log or keep, and skips what is already in
  *   3. npm run garmin:import -- --apply   saves it
  *
  * Options: a folder path (default data/garmin-watch), --email you@x (default ADMIN_EMAIL), --all (list everything).
@@ -49,7 +49,7 @@ if (!uid) throw new Error(`No Cairn user ${email}`);
 const must = <T,>(r: { data: T | null; error: { message: string } | null }) => { if (r.error) throw new Error(r.error.message); return r.data as T; };
 const log = must(await sb.from("log_entries").select("*").eq("user_id", uid).limit(10000));
 const workouts = must(await sb.from("workouts").select("id, name, owner_id").or(`owner_id.is.null,owner_id.eq.${uid}`));
-const activities = must(await sb.from("activities").select("id, external_id, date, name, seconds, log_entry_id, avg_hr, max_hr, calories, meters, ascent_m").eq("user_id", uid).limit(20000));
+const activities = must(await sb.from("activities").select("id, external_id, date, name, seconds, log_entry_id, avg_hr, max_hr, calories, meters, ascent_m, descent_m, runs, max_speed").eq("user_id", uid).limit(20000));
 
 // 3. match and report: only what's new, unless --all
 const steps = reconcile(acts, { log: log as never, workouts: workouts as never, activities: activities as never, uid });
@@ -58,21 +58,31 @@ const known = new Set(activities.map((a: { external_id: string }) => a.external_
 const fresh = (s: ImportStep) => !known.has(s.act.id); // watch-only ones from an earlier import aren't news either
 const line = (s: ImportStep) => {
   const d = s.act.date ? new Date(s.act.date + "T12:00:00").toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" }) : "?";
-  const sum = watchSummary({ seconds: s.act.seconds, avg_hr: s.act.avgHr, max_hr: s.act.maxHr, calories: s.act.calories, meters: s.act.meters, ascent_m: s.act.ascentM });
+  const sum = watchSummary({ seconds: s.act.seconds, avg_hr: s.act.avgHr, max_hr: s.act.maxHr, calories: s.act.calories, meters: s.act.meters, ascent_m: s.act.ascentM, descent_m: s.act.descentM, runs: s.act.runs, max_speed: s.act.maxSpeed, sport: s.act.sport, sub_sport: s.act.subSport, name: s.act.profile ?? "" });
   return `  ${d.padEnd(12)} ${s.label.padEnd(26)} ${sum}`;
 };
-const section = (title: string, list: ImportStep[]) => { if (list.length) { console.log(`\n${title} (${list.length})`); for (const s of list) console.log(line(s)); } };
+const section = (title: string, list: ImportStep[]) => { if (list.length) { console.log(`\n  ${title} (${list.length})`); for (const s of list) console.log("  " + line(s)); } };
 const show = flag("--all") ? (s: ImportStep) => true : fresh;
-console.log(`Read ${acts.length} activities from ${files.length} files in ${folder}${unreadable.length ? ` (${unreadable.length} couldn't be read)` : ""}.`);
-section("NEW - will be logged", by("new"));
-section("Logged already - will get the watch's time / HR / calories", by("link"));
-section("Watch only - gym sessions with nothing logged that day (History still counts them)", by("watch-only").filter(show));
+const plural = (n: number, one: string, many = one + "s") => `${n} ${n === 1 ? one : many}`;
+console.log(`Read ${plural(acts.length, "watch activity", "watch activities")} from ${plural(files.length, "file")} in ${folder}${unreadable.length ? ` (${unreadable.length} couldn't be read)` : ""}.`);
 const already = by("already").length + by("watch-only").filter((s) => !fresh(s)).length;
-console.log(`\nAlready in Cairn from earlier imports: ${already} (skipped)${flag("--all") ? "" : " - add --all to list them"}`);
-const todo = steps.filter((s) => s.status !== "already" && fresh(s) || s.status === "new" || s.status === "link");
-if (!todo.length) { console.log("Nothing new. You're up to date."); process.exit(0); }
-if (!apply) { console.log(`\nDry run - nothing saved. Run again with --apply to save these ${todo.length}.`); process.exit(0); }
+console.log(`Skipping ${already} already in Cairn from earlier imports${flag("--all") ? "" : " (add --all to list them)"}.`);
+// imported before the app kept ski runs / top speed: a re-run fills them in
+type Row = { external_id: string; runs: number | null; max_speed: number | null; descent_m: number | null };
+const prior = new Map((activities as Row[]).map((a) => [a.external_id, a]));
+const filled = steps.filter((s) => { const p = prior.get(s.act.id); return !!p && ((s.act.runs != null && p.runs == null) || (s.act.maxSpeed != null && p.max_speed == null) || (s.act.descentM != null && p.descent_m == null)); });
+const pair = by("link"), add = by("new"), solo = by("watch-only").filter(fresh);
+const todo = [...steps.filter((s) => s.status !== "already" && fresh(s) || s.status === "new" || s.status === "link"), ...filled];
+if (!todo.length) { console.log("\nNothing new on the watch. You're up to date."); process.exit(0); }
+console.log(`\nFound ${pair.length + add.length + solo.length} on the watch to bring into Cairn:`);
+section("Pair with a session you logged that day - adds the watch's time / HR / calories", pair);
+section("Not logged in Cairn - will be logged as new sessions", add);
+section("Gym sessions with nothing logged that day - kept as watch-only (History still counts them)", solo);
+section("Imported before - will get ski runs / descent / top speed", filled);
+if (flag("--all")) section("Already in Cairn", [...by("already"), ...by("watch-only").filter((s) => !fresh(s))]);
+if (!apply) { console.log(`\nDry run - nothing saved yet. Run npm run garmin:import -- --apply to save these.`); process.exit(0); }
 
 // 4. save
 const r = await saveImport(sb, uid, steps);
-console.log(`\nSaved: ${r.logged} logged, ${r.linked} got watch details, ${r.saved} watch activities kept. Open Cairn and pull down to refresh: the plan catches up by itself.`);
+const did = [r.linked && `paired ${plural(r.linked, "session")} with the watch`, r.logged && `logged ${plural(r.logged, "new session")}`, solo.length && `kept ${solo.length} watch-only`, filled.length && `filled ski details on ${filled.length}`].filter(Boolean);
+console.log(`\nDone: ${did.join(", ") || "updated the watch details"}. Open Cairn and pull down to refresh: the plan catches up by itself.`);

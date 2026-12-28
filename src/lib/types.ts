@@ -1,3 +1,4 @@
+import type { QuickAnswers } from "./quickIntro";
 /** The activity icons (ActivityIcon.tsx). */
 export type ActivityKind = "tour" | "resort" | "rest" | "workout";
 export type Phase = "calm" | "build";
@@ -167,8 +168,8 @@ export type Profile = {
   /** migration 0018: IANA time zone; null/undefined = the device's own */
   time_zone?: string | null;
 };
-/** What the coach's intro interview learned (all short, in their words). */
-export type Intro = Partial<Record<(typeof INTRO_FIELDS)[number], string>>;
+/** What the coach's intro interview learned (all short, in their words), and the quick-intro form's answers. */
+export type Intro = Partial<Record<(typeof INTRO_FIELDS)[number], string>> & { quick?: QuickAnswers };
 export const INTRO_FIELDS = ["likes", "dislikes", "injuries", "schedule", "equipment", "experience", "watch"] as const;
 export const INTRO_LABELS: Record<(typeof INTRO_FIELDS)[number], string> = {
   likes: "Likes", dislikes: "Doesn't like", injuries: "Injuries and aches", schedule: "Schedule",
@@ -190,6 +191,8 @@ export type ProgramWeekVersion = { id: string; program_week_id: string; revision
 export type Activity = {
   id: string; external_id: string; date: string; name: string; seconds: number | null; log_entry_id: string | null;
   avg_hr: number | null; max_hr: number | null; calories: number | null; meters: number | null; ascent_m: number | null;
+  /** 0019: resort ski stats (descent was always stored) and the watch's sport codes */
+  descent_m?: number | null; runs?: number | null; max_speed?: number | null; sport?: number | null; sub_sport?: number | null;
 };
 
 export type AppData = {

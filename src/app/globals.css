@@ -222,9 +222,9 @@ a { color: var(--accent); }
 a:visited { color: var(--accent); }
 
 /* ---------- data-viz series (validated pair: blue + orange; brand teal stays for single-series charts) ---------- */
-:root { --s1: #257de0; --s2: #f47230; --g1: #257de0; --g2: #f47230; --g3: #00b894; --g4: #f2a600; --g5: #ee7fac; --g6: #008a17; --g7: #6a4ce2; --ski1: #1a5fb4; --ski2: #72aaf0; --car1: #d9541a; --car2: #f08a4b; --car3: #f7b98a; --gymc: #6a4ce2; --swimc: #00a888; }
-@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --s1: #338ced; --s2: #e76624; --g1: #338ced; --g2: #e76624; --g3: #00a888; --g4: #d28e05; --g5: #e24d8b; --g6: #0aac23; --g7: #9887ef; --ski1: #338ced; --ski2: #8dbcf3; --car1: #e76624; --car2: #f0905a; --car3: #f5b48a; --gymc: #9887ef; --swimc: #00a888; } }
-:root[data-theme="dark"] { --s1: #338ced; --s2: #e76624; --g1: #338ced; --g2: #e76624; --g3: #00a888; --g4: #d28e05; --g5: #e24d8b; --g6: #0aac23; --g7: #9887ef; --ski1: #338ced; --ski2: #8dbcf3; --car1: #e76624; --car2: #f0905a; --car3: #f5b48a; --gymc: #9887ef; --swimc: #00a888; }
+:root { --s1: #257de0; --s2: #f47230; --g1: #257de0; --g2: #f47230; --g3: #00b894; --g4: #f2a600; --g5: #ee7fac; --g6: #008a17; --g7: #6a4ce2; --ski1: #1a5fb4; --ski2: #72aaf0; --car1: #e8772e; --car2: #f5b27a; --bikec: #c4302b; --gymc: #6a4ce2; --swimc: #7a8794; --othc: #b3bcc5; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --s1: #338ced; --s2: #e76624; --g1: #338ced; --g2: #e76624; --g3: #00a888; --g4: #d28e05; --g5: #e24d8b; --g6: #0aac23; --g7: #9887ef; --ski1: #338ced; --ski2: #8dbcf3; --car1: #ec8240; --car2: #f5b88c; --bikec: #e5534b; --gymc: #9887ef; --swimc: #8c98a5; --othc: #5d6873; } }
+:root[data-theme="dark"] { --s1: #338ced; --s2: #e76624; --g1: #338ced; --g2: #e76624; --g3: #00a888; --g4: #d28e05; --g5: #e24d8b; --g6: #0aac23; --g7: #9887ef; --ski1: #338ced; --ski2: #8dbcf3; --car1: #ec8240; --car2: #f5b88c; --bikec: #e5534b; --gymc: #9887ef; --swimc: #8c98a5; --othc: #5d6873; }
 .nav.six { grid-template-columns: repeat(6, 1fr); }
 @media (min-width: 900px) { .nav.six { grid-template-columns: 1fr; } }
 .kpis { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
@@ -268,9 +268,9 @@ svg.viz path[fill="none"] { vector-effect: non-scaling-stroke; }
   .navdrawer { display: grid; grid-template-rows: auto 1fr; position: fixed; top: 0; left: 0; bottom: 0; width: 260px; z-index: 9; background: var(--surface); border-right: 1px solid var(--line); box-shadow: 8px 0 24px rgba(10, 20, 25, .12); transform: translateX(-105%); transition: transform .2s ease-out; visibility: hidden; }
   .navdrawer.open { transform: none; visibility: visible; }
   .dnav { display: grid; align-content: start; padding: 8px; }
-  .dnav a, .dnavbtn { display: flex; align-items: center; gap: 12px; padding: 12px 14px; border-radius: 10px; color: var(--ink); text-decoration: none; font: inherit; border: none; background: none; text-align: left; width: 100%; }
-  .dnav a:hover, .dnavbtn:hover { background: var(--bg); }
-  .dnav a[aria-current="page"], .dnavbtn[aria-expanded="true"] { color: var(--accent); font-weight: 700; background: var(--bg); }
+  .dnav a { display: flex; align-items: center; gap: 12px; padding: 12px 14px; border-radius: 10px; color: var(--ink); text-decoration: none; font: inherit; border: none; background: none; text-align: left; width: 100%; }
+  .dnav a:hover { background: var(--bg); }
+  .dnav a[aria-current="page"] { color: var(--accent); font-weight: 700; background: var(--bg); }
 }
 @media (prefers-reduced-motion: reduce) { .navdrawer, .scrim { transition: none; } }
 
@@ -553,8 +553,14 @@ details.more { display: grid; gap: 8px; }
 .legend li { display: inline-flex; align-items: center; gap: 6px; }
 .sw { width: 10px; height: 10px; border-radius: 3px; display: inline-block; flex: none; }
 .typerows { display: grid; }
+.trends { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 14px 18px; }
+.trend { display: grid; gap: 4px; align-content: start; min-width: 0; }
+.trend-row { display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; }
+.trend-row strong { font-size: 1.35rem; font-variant-numeric: tabular-nums; }
 .typerow { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(0, 1.4fr) auto; gap: 4px 12px; align-items: center; padding: 9px 0; border-top: 1px solid var(--line); }
 .typerow:first-child { border-top: none; }
+.typerow.famstart { border-top: 2px solid var(--muted); margin-top: 4px; } /* darker line between activity families */
+.legend li.famstart { margin-left: 8px; }
 .typerow .tname { display: inline-flex; align-items: center; gap: 8px; font-weight: 600; }
 .typerow .ttrack { height: 10px; border-radius: 5px; background: var(--bg); overflow: hidden; }
 .typerow .tfill { display: block; height: 100%; border-radius: 5px; }
@@ -786,3 +792,21 @@ button.pill, a.pill { padding: 6px 14px; min-height: 0; height: auto; line-heigh
 .resume strong { color: var(--accent); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 /* watch details under a logged entry */
 .watchline { color: var(--muted); font-size: .85rem; white-space: nowrap; }
+/* History: per-activity stats (ActivityStats) */
+.statgrid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 16px; }
+@media (min-width: 600px) { .statgrid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+.statgrid .sg { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.statgrid .sg strong { font-family: var(--font-display); font-size: 1.5rem; line-height: 1.1; }
+h2 .sw { margin-right: 8px; vertical-align: middle; }
+/* History visual KPI row (KpiVisuals) */
+.splitbar { display: flex; height: 14px; border-radius: 7px; overflow: hidden; background: var(--bg); gap: 2px; margin: 6px 0 2px; }
+.splitbar span { display: block; height: 100%; min-width: 3px; }
+.legend.vk { font-size: .8rem; gap: 2px 10px; }
+.vk-ring { display: flex; align-items: center; gap: 12px; }
+.vk-week { display: grid; grid-template-columns: repeat(7, 1fr); gap: 3px; margin: 8px 0 4px; }
+.vk-week span { height: 22px; border-radius: 4px; background: var(--bg); border: 1px solid var(--line); overflow: hidden; }
+.vk-week i { display: block; height: 100%; background: var(--accent); }
+
+/* Body: When pain rises */
+.kpis.k3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.nw { white-space: nowrap; }

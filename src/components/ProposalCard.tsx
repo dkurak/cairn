@@ -225,7 +225,7 @@ export default function ProposalCard({ proposal, data, status = "open", onSave, 
       ) : (
         <>
           <PlanBody p={proposal} data={data} />
-          {oldPlan?.items.length ? <span className="note">Replaces: {oldPlan.items.map((i) => `${i.day} ${i.title}`).join(", ")}. Progress this week resets.</span> : null}
+          {oldPlan?.items.length && state !== "saved" && state !== "discarded" ? <span className="note">Replaces: {oldPlan.items.map((i) => `${i.day} ${i.title}`).join(", ")}. Sessions you&apos;ve logged this week tick their days again.</span> : null}
         </>
       )}
       {state === "open" || state === "saving" || state === "error" ? (

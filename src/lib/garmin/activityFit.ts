@@ -5,10 +5,19 @@
 const FIT_EPOCH = 631065600; // 1989-12-31T00:00:00Z
 const MSG_SESSION = 18;
 const MSG_WORKOUT = 26;
+const MSG_LAP = 19;
+const MSG_SPLIT = 312; // newer watches: one split per ski run / lift ride
+const MSG_SPLIT_SUMMARY = 313;
+const SKI_RUN_SPLIT = 29;
+const ALPINE_SKIING = 13, BACKCOUNTRY = 37;
 
 // session fields we keep (field number -> name), with their scale
-const SESSION_FIELDS: Record<number, string> = { 2: "start", 5: "sport", 6: "sub_sport", 7: "elapsed", 8: "timer", 9: "distance", 11: "calories", 16: "avg_hr", 17: "max_hr", 22: "ascent", 23: "descent", 110: "profile" };
-const SCALE: Record<string, number> = { timer: 1000, elapsed: 1000, distance: 100 };
+const SESSION_FIELDS: Record<number, string> = { 2: "start", 5: "sport", 6: "sub_sport", 7: "elapsed", 8: "timer", 9: "distance", 11: "calories", 16: "avg_hr", 17: "max_hr", 22: "ascent", 23: "descent", 15: "max_speed", 110: "profile", 125: "emax_speed" };
+const SCALE: Record<string, number> = { timer: 1000, elapsed: 1000, distance: 100, max_speed: 1000, emax_speed: 1000 };
+// the bits of laps and splits we read for resort ski days (field number -> name, scale)
+const LAP_FIELDS: Record<number, [string, number]> = { 21: ["ascent", 1], 22: ["descent", 1] };
+const SPLIT_FIELDS: Record<number, [string, number]> = { 0: ["type", 1], 14: ["descent", 1], 25: ["max_speed", 1000] };
+const SPLIT_SUMMARY_FIELDS: Record<number, [string, number]> = { 0: ["type", 1], 3: ["count", 1], 7: ["max_speed", 1000], 9: ["descent", 1] };
 
 // base type -> [reader, size, invalid value]
 type Kind = "u8" | "s8" | "u16" | "s16" | "u32" | "s32" | "f32" | "f64" | "str" | "u64";
@@ -37,6 +46,10 @@ export type WatchActivity = {
   avgHr: number | null;
   maxHr: number | null;
   calories: number | null;
+  /** fastest speed, m/s */
+  maxSpeed: number | null;
+  /** ski runs on a resort day (the watch's auto-run splits, or its downhill laps on older watches); null when not a resort day */
+  runs: number | null;
 };
 
 type Def = { little: boolean; global: number; fields: [number, number, number][]; size: number };
@@ -87,6 +100,9 @@ export function readActivityFit(bytes: Uint8Array, fileName: string): WatchActiv
   const end = headerSize + view.getUint32(4, true);
   const defs = new Map<number, Def>();
   const sessions: Record<string, number | string>[] = [];
+  const laps: Record<string, number>[] = [], splits: Record<string, number>[] = [], summaries: Record<string, number>[] = [];
+  const WANT: Record<number, Record<number, [string, number]>> = { [MSG_LAP]: LAP_FIELDS, [MSG_SPLIT]: SPLIT_FIELDS, [MSG_SPLIT_SUMMARY]: SPLIT_SUMMARY_FIELDS };
+  const into: Record<number, Record<string, number>[]> = { [MSG_LAP]: laps, [MSG_SPLIT]: splits, [MSG_SPLIT_SUMMARY]: summaries };
   let workout: string | null = null;
   let pos = headerSize;
   while (pos < Math.min(end, bytes.length)) {
@@ -114,6 +130,20 @@ export function readActivityFit(bytes: Uint8Array, fileName: string): WatchActiv
     if (!d) break;
     const start = pos;
     pos += d.size;
+    const want = WANT[d.global];
+    if (want) {
+      const row: Record<string, number> = {};
+      let o = start;
+      for (const [num, size, bt] of d.fields) {
+        const at = o; o += size;
+        const f = want[num];
+        if (!f) continue;
+        const v = readValue(view, at, size, bt, d.little);
+        if (typeof v === "number") row[f[0]] = v / f[1];
+      }
+      into[d.global].push(row);
+      continue;
+    }
     if (d.global !== MSG_SESSION && d.global !== MSG_WORKOUT) continue;
     let o = start;
     const row: Record<string, number | string> = {};
@@ -132,6 +162,7 @@ export function readActivityFit(bytes: Uint8Array, fileName: string): WatchActiv
     if (d.global === MSG_SESSION) sessions.push(row);
   }
   const stem = fileName.replace(/\.fit$/i, "");
+  const ski = skiDay(laps, splits, summaries);
   return sessions.map((s, i) => {
     const startedAt = typeof s.start === "number" ? new Date((s.start + FIT_EPOCH) * 1000).toISOString() : null;
     const num = (k: string) => (typeof s[k] === "number" ? (s[k] as number) : null);
@@ -140,6 +171,22 @@ export function readActivityFit(bytes: Uint8Array, fileName: string): WatchActiv
       sport: num("sport"), subSport: num("sub_sport"), profile: typeof s.profile === "string" ? s.profile : null, workout,
       seconds: num("timer") ?? num("elapsed"), meters: num("distance"), ascentM: num("ascent"), descentM: num("descent"),
       avgHr: num("avg_hr"), maxHr: num("max_hr"), calories: num("calories"),
+      maxSpeed: num("emax_speed") ?? num("max_speed") ?? (i === 0 ? ski.maxSpeed : null),
+      runs: i === 0 && isResort(num("sport"), num("sub_sport"), s.profile) ? ski.runs : null,
     };
   });
+}
+
+const isResort = (sport: number | null, subSport: number | null, profile: unknown) =>
+  sport === ALPINE_SKIING && subSport !== BACKCOUNTRY && !/backcountry|tour/i.test(String(profile ?? ""));
+
+/** Runs (and their top speed) on a resort day: the split summary, else the run splits, else the laps that go downhill. */
+function skiDay(laps: Record<string, number>[], splits: Record<string, number>[], summaries: Record<string, number>[]) {
+  const sum = summaries.find((x) => x.type === SKI_RUN_SPLIT);
+  if (sum?.count != null) return { runs: sum.count, maxSpeed: sum.max_speed ?? null };
+  const runs = splits.filter((x) => x.type === SKI_RUN_SPLIT);
+  if (runs.length) return { runs: runs.length, maxSpeed: Math.max(0, ...runs.map((x) => x.max_speed ?? 0)) || null };
+  // older watches: auto-run makes one lap per run and one per lift
+  const down = laps.filter((x) => (x.descent ?? 0) >= 30 && (x.descent ?? 0) > 2 * (x.ascent ?? 0));
+  return { runs: down.length || null, maxSpeed: null };
 }

@@ -3,6 +3,8 @@ import Trips from "@/components/Trips";
 import Link from "next/link";
 import { useApp } from "@/components/AppProvider";
 import ProgramNudge from "@/components/ProgramNudge";
+import IntroNudge from "@/components/IntroNudge";
+import { needsIntro } from "@/lib/sets";
 import ProgramAhead from "@/components/ProgramAhead";
 import Programs, { ProgramWeekBanner } from "@/components/Programs";
 import RightNow from "@/components/RightNow";
@@ -15,7 +17,7 @@ import { activeProgram } from "@/lib/programs";
 
 /** What you're working toward (programs, goals), this week, and the two switches (where, and rehab mode). Everything you've done lives in History. */
 export default function Plan() {
-  const { data, sb, run, askCoach, today } = useApp();
+  const { data, sb, run, askCoach, openIntro, today } = useApp();
   const { state, workouts } = data;
   const plan = activePlan(data);
   const dm = doneMap(state);
@@ -32,6 +34,7 @@ export default function Plan() {
     <div className="page">
       <PageHeader title="Plan" coach={{ text: "I want to plan my next week. Here's what I'd like to focus on: " }} />
 
+      <IntroNudge />
       <ProgramWeekBanner />
       <ProgramNudge />
       <ProgramAhead />
@@ -77,6 +80,7 @@ export default function Plan() {
             <div className="row">
               <button className="primary" onClick={() => askCoach("Check in on my last 5 days - what have I been working on, and does it line up with my goals?")}>Check in</button>
               <button onClick={() => askCoach(data.profile.goals ? "My goals have changed: " : "Here's what I'm training for: ", false)}>{data.profile.goals ? "Update goals" : "Set goals"}</button>
+              {data.profile.onboarded_at !== undefined && <button onClick={() => openIntro(needsIntro(data.profile) ? "start" : "refresh")}>{needsIntro(data.profile) ? "Quick start" : "Redo my intro"}</button>}
             </div>
           </SectionCard>
           <RightNow />

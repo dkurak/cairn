@@ -1,9 +1,10 @@
 "use client";
+import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { SectionCard, Tag } from "./ui";
 import { shortDate } from "@/lib/format";
 
-type Person = { id: string; name: string; email: string; role: string; joined: string; intro_done: boolean; last_log: string | null };
+type Person = { id: string; name: string; email: string; role: string; joined: string; intro_done: boolean; last_log: string | null; progress?: { stage: string } };
 
 /** Admin only (Profile page): who's on Cairn, add someone (sign-ups stay closed), and hand them a sign-in link. */
 export default function People() {
@@ -53,12 +54,13 @@ export default function People() {
   return (
     <SectionCard title="People" aside={people ? `${people.length} on Cairn` : undefined}>
       <span className="note">Sign-ups are closed, so add people here. Each gets their own plan, log, workouts and coach.</span>
+      <Link className="recap-link" href="/people">See how far everyone's got ›</Link>
       {people && (
         <ul className="list">
           {people.map((p) => (
             <li key={p.id}>
               <span>
-                <strong>{p.name}</strong>{p.role === "admin" && <> <Tag>admin</Tag></>}{!p.intro_done && <> <Tag>intro to do</Tag></>}<br />
+                <strong>{p.name}</strong>{p.role === "admin" && <> <Tag>admin</Tag></>}{p.role !== "admin" && p.progress && <> <Tag>{p.progress.stage}</Tag></>}<br />
                 <span className="meta">{p.email} · joined {shortDate(p.joined)}{p.last_log ? ` · last log ${shortDate(p.last_log)}` : " · nothing logged yet"}</span>
                 {editing === p.id && (
                   <span className="stack">
@@ -89,7 +91,7 @@ export default function People() {
             <button className="primary" onClick={() => void copy(link.url)}>{copied ? "Copied" : "Copy link"}</button>
             <button onClick={() => setLink(null)}>Done</button>
           </div>
-          <span className="note">It signs them in once, on any device, and expires in about an hour. Make a new one any time (Sign-in link). Once in, they can set a password on their Profile, and the coach starts with a short intro chat.</span>
+          <span className="note">It signs them in once, on any device, and expires in about an hour. Make a new one any time (Sign-in link). Once in, they can set a password on their Profile, and the coach starts with a quick intro - a few taps, then a starter week.</span>
         </div>
       )}
 

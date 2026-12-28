@@ -7,6 +7,7 @@ import Logo from "./Logo";
 import { setTravel } from "@/lib/actions";
 import { optTravel } from "@/lib/optimistic";
 import PullToRefresh from "./PullToRefresh";
+import { useUsageTracking } from "./Usage";
 
 const ICONS: Record<string, React.ReactNode> = {
   today: <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4" /><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6 7 7M17 17l1.4 1.4M5.6 18.4 7 17M17 7l1.4-1.4" /></svg>,
@@ -14,13 +15,14 @@ const ICONS: Record<string, React.ReactNode> = {
   body: <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.5A4 4 0 0 1 19 10c0 5.6-7 10-7 10z" /></svg>,
   plan: <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="5" width="16" height="15" rx="2" /><path d="M4 10h16M9 3v4M15 3v4" /></svg>,
   history: <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2" /></svg>,
+  people: <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.5" /><path d="M2.5 20a6.5 6.5 0 0 1 13 0M16 4.6a3.5 3.5 0 0 1 0 6.8M18 14a6.5 6.5 0 0 1 3.5 6" /></svg>,
   library: <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h5v16H5zM10 4h5v16h-5zM16 6l4 1-3 13-4-1z" /></svg>,
 };
 const TABS = [
   { href: "/", key: "today", label: "Today" },
-  { href: "#coach", key: "coach", label: "Coach" },
-  { href: "/body", key: "body", label: "Body" },
+  { href: "#coach", key: "coach", label: "Coach" }, // phone tabs only: the laptop menu leaves it out (Ask coach is in the top bar)
   { href: "/plan", key: "plan", label: "Plan" },
+  { href: "/body", key: "body", label: "Body" },
   { href: "/history", key: "history", label: "History" },
   { href: "/library", key: "library", label: "Library" },
 ];
@@ -29,6 +31,7 @@ export default function Shell({ children }: { children: React.ReactNode }) {
   const path = usePathname();
   const { data, sb, run, openTravel, status, coachOpen, setCoachOpen, askCoach, page } = useApp();
   const { state, profile } = data;
+  useUsageTracking(sb, state.user_id, path);
   const [menu, setMenu] = useState(false);
   // hover the three lines to peek at the menu (overlays the page); click to pin it open (pushes the page)
   const [peek, setPeek] = useState(false);
@@ -97,11 +100,14 @@ export default function Shell({ children }: { children: React.ReactNode }) {
       {/* laptop: slide-out menu */}
       <aside className={`navdrawer${menu || peek ? " open" : ""}${peek && !menu ? " peek" : ""}`} aria-label="Menu" aria-hidden={!menu && !peek} inert={!menu && !peek} onMouseEnter={hoverOn} onMouseLeave={hoverOff} onClick={() => setPeek(false)}>
         <nav className="dnav" aria-label="Main menu">
-          {TABS.map((t) => t.key === "coach" ? coachBtn("dnavbtn") : (
+          {TABS.filter((t) => t.key !== "coach").map((t) => (
             <Link key={t.key} href={t.href} aria-current={active(t.href) ? "page" : undefined}>
               {ICONS[t.key]}<span>{t.label}</span>
             </Link>
           ))}
+          {profile.role === "admin" && (
+            <Link href="/people" aria-current={active("/people") ? "page" : undefined}>{ICONS.people}<span>People</span></Link>
+          )}
         </nav>
       </aside>
     </div>
