@@ -74,7 +74,13 @@ export function reconcile(acts: WatchActivity[], data: { log: LogEntry[]; workou
     const sameDay = data.log.filter((e) => e.date === act.date && !taken.has(e.id) && (e.kind === "workout" || e.kind === "tour"));
     if (c === "gym") {
       // a plain "Strength" session: it's the workout you logged that day, if there is one nobody else claimed
-      const e = sameDay.find((x) => x.kind === "workout" && !ACTIVITY_WORDS.some((k) => x.what.toLowerCase().includes(k)));
+      // first one with no activity word ("TRV1 Hotel Hip"); else a mixed one ("Run + rings circuit") as long as no
+      // other watch activity that day is that run/bike/... (it would want that entry)
+      const words = (x: LogEntry) => ACTIVITY_WORDS.filter((k) => x.what.toLowerCase().includes(k));
+      const otherWords = new Set(acts.filter((o) => o !== act && o.date === act.date).map((o) => classify(o, data.workouts, data.uid))
+        .flatMap((o) => (o && o !== "gym" ? ACTIVITY_WORDS.filter((k) => o.what.toLowerCase().includes(k)) : [])));
+      const e = sameDay.find((x) => x.kind === "workout" && words(x).length === 0)
+        ?? sameDay.find((x) => x.kind === "workout" && !words(x).some((k) => otherWords.has(k)));
       if (e) { taken.add(e.id); steps.push({ act, status: "link", entryId: e.id, label: e.what }); }
       else steps.push({ act, status: "watch-only", label: "Gym session" });
       continue;
