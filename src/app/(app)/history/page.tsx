@@ -15,6 +15,7 @@ import { nextTourTarget, primaryArea, sortedLog } from "@/lib/rules";
 import { shortDate as md, parseISO as parse, weekday } from "@/lib/format";
 import { PageHeader, PainChip, SectionCard } from "@/components/ui";
 import { optEntry, optEntryGone } from "@/lib/optimistic";
+import { featuredYear } from "@/lib/periodReview";
 
 export default function History() {
   const { data, sb, today, run, openLog } = useApp();
@@ -26,6 +27,8 @@ export default function History() {
   const periodLabel = range === "max" ? `since ${md(st.win.start)}` : st.win.clamped ? `since ${md(st.win.start)}` : `${st.win.weeks} weeks`;
 
   const everything = useMemo(() => allSessions(data), [data]);
+  const feat = useMemo(() => featuredYear(data, today), [data, today]);
+  const featDays = feat ? new Set(everything.filter((x) => x.date.startsWith(feat.year) && x.date <= today).map((x) => x.date)).size : 0;
   const prevStart = addDays(st.win.rangeStart, -7 * st.win.weeks);
   const prevCount = st.prevSessions ? everything.filter((x) => x.date >= prevStart && x.date < st.win.rangeStart).length : null;
   const sessionDelta = prevCount == null ? null : st.sess.length - prevCount;
@@ -69,6 +72,13 @@ export default function History() {
       <div className="seg self-start" role="group" aria-label="Time range">
         {RANGES.map((r) => <button key={r.key} aria-pressed={range === r.key} onClick={() => setRange(r.key)}>{r.label}</button>)}
       </div>
+
+      {feat && (
+        <Link href={`/history/review/${feat.year}`} className="card reviewlink">
+          <span className="block-label">{feat.finished ? `Your ${feat.year} in review` : `${feat.year} so far`}</span>
+          <span>{featDays} active {featDays === 1 ? "day" : "days"}. Your streaks, best month, biggest days and more ›</span>
+        </Link>
+      )}
 
       {!hasData && (
         <SectionCard>

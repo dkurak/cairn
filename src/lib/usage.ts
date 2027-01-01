@@ -8,13 +8,14 @@ export function pageOf(path: string): string {
   const p = path.split(/[?#]/)[0].replace(/\/+$/, "") || "/";
   if (p.startsWith("/day/")) return "/day";
   if (p.startsWith("/plan/program/")) return "/plan/program";
+  if (p.startsWith("/history/review/")) return "/history/review";
   if (/^\/library\/[^/]+$/.test(p)) return "/library/[id]";
   return p;
 }
 
 const NAMES: Record<string, string> = {
   "/": "Today", "/day": "Day pages", "/body": "Body", "/plan": "Plan", "/plan/program": "Program pages",
-  "/history": "History", "/library": "Library", "/library/[id]": "Workout pages", "/coach": "Coach topics", "/account": "Profile", "/people": "People",
+  "/history": "History", "/history/review": "Year in review", "/library": "Library", "/library/[id]": "Workout pages", "/coach": "Coach topics", "/account": "Profile", "/people": "People",
 };
 export const pageName = (p: string) => NAMES[p] ?? p;
 
