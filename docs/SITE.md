@@ -28,6 +28,7 @@ flowchart TD
   shell --> plan["Plan /plan"]
   shell --> body["Body /body"]
   shell --> history["History /history"]
+  history --> review["Year in review /history/review/[year]"]
   shell --> library["Library /library"]
   top --> account["Account /account"]
   account --> peoplepg["People /people (admin)"]
@@ -121,6 +122,7 @@ Trends first, day-by-day rows last.
 4. **Daily numbers**: one row per day in range (each area's pain, fatigue with clear ✕, felt), last 7 with "Show all N days".
 
 ### History `/history` (range: 4 weeks default, Quarter, Year, Max; starts at the first tracked day)
+At the top, a **year in review** card links to `/history/review/[year]` (see below).
 Built around **versatility** (how varied your training is), with weekly bars on 4 weeks / Quarter and monthly bars on Year / Max.
 1. **Top strip**, follows the range, current slot at the right: 4 weeks = **Last 7 days** (a coloured square per session, tap a day to open it); Quarter = **Last 13 weeks** (one column per Monday week, month name where a month starts); Year and Max = **Last 12 months** (one column per month). Week and month columns are shaded light to dark by the share of their days with a workout (the number in the column; one per day counts), with a small key below.
 2. **KPIs** (`StatTile`): sessions (vs the period before), active days (with "N weeks in a row" from the weekly streak), **Variety** (how many types, and the biggest one's share), green-zone %.
@@ -132,6 +134,15 @@ Built around **versatility** (how varied your training is), with weekly bars on 
 6. **Activity calendar** (`TypeHeatmap`; `Heatmap`, `TypeHeatmap` and `FeelHeatmap` share `DayGrid` in `charts/Charts.tsx`): each day coloured by type (two sessions = split square).
 7. **Flare-ups** (`Flares.tsx`, `lib/flares.ts`): pain as episodes, not a line. Per tracked area: "Calm N days" or "Flared N/10", a day strip (calm / aware / flare / no check), and its flare episodes (a flare = a day at 4/10+; days within 3 of each other are one episode) with peak and length. After a flare the primary area is tested by a tour (3/10 or less during, 0 next morning), then "Call it settled" resolves the area (undo from Body, Track again). **Fatigue** (`FatigueStrip` in `Flares.tsx`): a day strip for the range (green 0-3, amber 4-6, red 7+), average and wiped days. Then **Tours** (`TourVert` in `Trends.tsx`: each tour's vert, coloured by pain during, a dot for next morning, and a dashed "Next" bar for the next tour's target from `nextTourTarget` in `lib/rules.ts`, same rules as the green light; hidden in calm phase) with the table, and **Recent log** (14 days, "Show 30 more days").
 Activity types come from `groupOf` in `lib/stats.ts`: Gym & strength (library workouts, watch gym sessions, and free-text strength, cardio, stairs and recovery sessions; touring/backcountry text counts as Backcountry ski), Resort ski, Backcountry ski, Run, Hike, Bike, Swim, Other. Each has a fixed colour and a family, and every list, legend and stacked bar uses the same order (`orderGroups`): gym (`--gymc`, purple) / ski = blues (`--ski2` resort, `--ski1` backcountry) / on foot = oranges (`--car1` run, `--car2` hike) / bike (`--bikec`, red) / swim and Other = greys (`--swimc`, `--othc`). Inside ski and on foot the most frequent in the range goes first; Other is always last. Watch gym sessions (`activities` table, migration 0010) count on days nothing gym-like was logged, unless the import linked them to a log entry. Charts: `charts/Charts.tsx`; numbers: `lib/stats.ts`.
+
+### Year in review `/history/review/[year]` (e.g. `/history/review/2026`)
+Linked from a card at the top of History ("Your 2026 in review" through February when last year has sessions, otherwise "2027 so far"; `featuredYear`). Numbers from `periodReview` in `lib/periodReview.ts` (built around a `Period` so a quarter or month review can reuse it; only years parse for now). Leans on the good stuff. Counts from the first tracked day; a year in progress ends today.
+1. **Hero**: "You moved on N days", sessions, hours, weeks with something logged.
+2. **KPIs** (`StatTile`): sessions (a week), active days (% of days), weeks with a workout, tour vert (or time with no tours).
+3. **Highlights** (only what's worth showing): longest day streak, weeks in a row, steady weeks (3+ days), biggest month, best week, tour vert + biggest tour, pain-free next mornings, resort days, % sessions in the green, longest calm stretch without a flare, variety, go-to workout, longest session, busiest day.
+4. **Month by month** (`StackedBars`, monthly) and **Your year in days** (`TypeHeatmap` over the year).
+5. **What you did** (type rows) and **The quieter bits** (quietest full month, longest break, flare-ups; gentle).
+6. "Talk it over with the coach" and a year switcher when there's more than one year. Tests: `npm run test:review`.
 
 ### Library `/library`
 **Quick descriptions everywhere a workout shows** (`Rundown` + `Describe.tsx`): a one-liner under the name (Library rows, week tiles, Today), tap it for a short "about" (what it trains, length, effort, when it fits), tap a dotted-underlined exercise for a how-to cue. Written by `/api/describe` the first time a workout is shown (batched, 6 per call), saved on the workout (`description`, `description_version`) and rewritten when its version changes; shared ones are saved with the service key so it happens once for everyone.
@@ -285,3 +296,4 @@ Still open:
 - 2026-12-28: Quick intro: the long intro interview is now a tap-to-answer sheet (`IntroSheet`, `lib/quickIntro.ts`) and the coach builds a starter week straight from it, then you tweak in chat; the chat path asks at most 3 questions. "Finish your intro" for people who started (answers kept), "Time for a refresh?" after 4 weeks with no plan change (`IntroNudge` on Today, Plan, Coach topics), "Quick start" / "Redo my intro" on Plan, Coach topics, Profile and the coach pane. Tests: `npm run test:intro`.
 - 2026-12-28: Library rows open their details underneath again (full width). The row used `.wrow`, which the program week grid also uses, so the details sat squeezed beside the list; the Library row is now `.lrow`.
 - 2026-12-28: Logging only credits the plan's own week: the log sheet ("Done - log it" and any other log) and the coach's `log_session` check `inPlanWindow` (`lib/rules.ts`) before ticking an item, so on a Monday before the new week starts, a session doesn't tick last week's leftovers. A plan's save day (`planSavedDate`) is its `updated_at` in the user's time zone, not UTC. Next week on a Sunday: `propose_plan_change` takes `week: "this" | "next"` (required on Sundays); "next" becomes the program's planned next week, or with no program a home plan with `starts_on` next Monday (migration 0023), so this week's sessions never fill it in. Plan cards show "starts Mon 1/4". Tests in `npm run test:travel`.
+- 2027-01-01: Year in review `/history/review/[year]` (`lib/periodReview.ts`, linked from a card at the top of History): hero, KPIs, highlights (streaks, steady weeks, best month/week, big days, tours, pain in the green), month by month, the year as a calendar, what you did and the quieter bits. Usage tracks it as "Year in review". Tests: `npm run test:review`.
